@@ -2,6 +2,8 @@ package openapi
 
 import (
 	"context"
+	"errors"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository"
 	"net/http"
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
@@ -19,6 +21,9 @@ func NewRecipeAPIService(service *internal.Domain) *RecipeAPIService {
 func (s *RecipeAPIService) GetRecipe(ctx context.Context, recipeId string) (ImplResponse, error) {
 	recipe, err := s.service.Domain.UseCase.GetRecipe(recipeId)
 	if err != nil {
+		if errors.Is(err, repository.ErrRecipeNotFound) {
+			return Response(http.StatusNotFound, nil), nil
+		}
 		return Response(http.StatusInternalServerError, nil), err
 	}
 
@@ -39,6 +44,8 @@ func mapMaterialStruct(source *payload.Material) *Material {
 		ItemName: source.ItemName,
 		Quantity: int32(source.Quantity),
 		Type:     ItemType(source.Type),
+		IsCraftable: source.IsCraftable,
+		IsCrystal: source.IsCrystal,
 		Recipes:  recipes,
 	}
 }

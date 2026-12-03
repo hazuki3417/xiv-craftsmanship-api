@@ -181,6 +181,12 @@ components:
           maximum: 999
         type:
           $ref: '#/components/schemas/ItemType'
+        isCraftable:
+          type: boolean
+          description: DB items.is_craftable; true when a crafting recipe exists
+        isCrystal:
+          type: boolean
+          description: DB items.is_crystal; crystal consumption classification
         recipes:
           x-stoplight:
             id: 4jvv6s358u30a
@@ -193,6 +199,8 @@ components:
         - itemName
         - quantity
         - type
+        - isCraftable
+        - isCrystal
         - recipes
     ItemType:
       title: ItemType

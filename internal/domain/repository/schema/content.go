@@ -24,4 +24,6 @@ type Material struct {
 	ChildItemName string `db:"child_item_name"`
 	Quantity      int    `db:"quantity"`
 	Type          string `db:"type"`
+	IsCraftable   bool   `db:"is_craftable"`
+	IsCrystal     bool   `db:"is_crystal"`
 }

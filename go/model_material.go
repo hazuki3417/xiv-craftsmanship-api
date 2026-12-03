@@ -38,6 +38,7 @@ func AssertMaterialRequired(obj Material) error {
 		"itemName": obj.ItemName,
 		"quantity": obj.Quantity,
 		"type": obj.Type,
+		// Boolean false is a valid required value and must not be validated as absent.
 		"recipes": obj.Recipes,
 	}
 	for name, el := range elements {

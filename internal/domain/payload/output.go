@@ -22,5 +22,7 @@ type Material struct {
 	ItemName string
 	Quantity int
 	Type     string
+	IsCraftable bool
+	IsCrystal bool
 	Recipes  []Recipe
 }
