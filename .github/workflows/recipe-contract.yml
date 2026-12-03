@@ -1,0 +1,32 @@
+name: CI / Recipe Contract
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  recipe-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Verify recipe data model and graph tests (no live DB)
+        run: go test ./internal/domain/usecase -run '^(TestBuildRecipe|TestMaterialAttributes)' -count=1
+      - name: Compile all API packages and handlers
+        run: go test ./go ./internal/domain/repository -run '^$'
+      - name: Check formatting
+        run: |
+          files="$(gofmt -l internal/domain/usecase/usecase.go internal/domain/usecase/recipe_graph_test.go internal/domain/repository/repository.go internal/domain/repository/schema/content.go internal/domain/repository/errors.go internal/domain/payload/output.go go/api_recipe_service.go go/model_material.go)"
+          if [ -n "$files" ]; then
+            echo "$files"
+            gofmt -d $files
+            exit 1
+          fi

@@ -7,7 +7,7 @@ type Craft struct {
 	Pieces      int    `db:"pieces"`
 	Job         string `db:"job"`
 	ItemLevel   *int   `db:"item_level"`
-	RecipeLevel *int    `db:"recipe_level"`
+	RecipeLevel *int   `db:"recipe_level"`
 }
 
 type ParentItem struct {
@@ -24,4 +24,6 @@ type Material struct {
 	ChildItemName string `db:"child_item_name"`
 	Quantity      int    `db:"quantity"`
 	Type          string `db:"type"`
+	IsCraftable   bool   `db:"is_craftable"`
+	IsCrystal     bool   `db:"is_crystal"`
 }

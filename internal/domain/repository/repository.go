@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,9 @@ func (r *Repository) GetCrafts(name string) ([]*schema.Craft, error) {
 }
 
 func (r *Repository) GetCraftsByItemIds(ids []string) ([]*schema.Craft, error) {
+	if len(ids) == 0 {
+		return []*schema.Craft{}, nil
+	}
 	ctx := context.Background()
 	var crafts []*schema.Craft
 
@@ -70,6 +74,21 @@ func (r *Repository) GetCraftsByItemIds(ids []string) ([]*schema.Craft, error) {
 	return crafts, nil
 }
 
+// GetCraftByRecipeId identifies the root recipe even if it has no ingredients.
+func (r *Repository) GetCraftByRecipeId(recipeId string) (*schema.Craft, error) {
+	var craft schema.Craft
+	err := r.postgresql.GetContext(context.Background(), &craft,
+		`SELECT recipe_id, item_id, name, pieces, job, item_level, recipe_level
+		FROM crafts WHERE recipe_id = $1`, recipeId)
+	if err == sql.ErrNoRows {
+		return nil, ErrRecipeNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &craft, nil
+}
+
 func (r *Repository) GetParentItems(recipeId string) ([]*schema.ParentItem, error) {
 	ctx := context.Background()
 	var materials []*schema.ParentItem
@@ -89,6 +108,9 @@ func (r *Repository) GetParentItems(recipeId string) ([]*schema.ParentItem, erro
 }
 
 func (r *Repository) GetMaterials(itemIds []string) ([]*schema.Material, error) {
+	if len(itemIds) == 0 {
+		return []*schema.Material{}, nil
+	}
 	ctx := context.Background()
 	var materials []*schema.Material
 
@@ -108,11 +130,14 @@ func (r *Repository) GetMaterials(itemIds []string) ([]*schema.Material, error) 
 			it.child_item_id,
 			i.name as child_item_name,
 			it.quantity,
-			it.type
+			it.type,
+			i.is_craftable,
+			i.is_crystal
 		FROM item_tree it
 		JOIN items i
 		ON it.child_item_id = i.id
 		WHERE it.parent_item_id IN (` + strings.Join(placeholders, ", ") + `)
+		ORDER BY it.recipe_id, it.child_item_id, it.id
 	`
 
 	err := r.postgresql.SelectContext(ctx, &materials, query, args...)
