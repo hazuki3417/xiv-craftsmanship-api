@@ -1,7 +1,7 @@
 package usecase
 
 import (
-		"fmt"
+	"fmt"
 	"sort"
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/payload"
@@ -80,13 +80,13 @@ func (u *UseCase) GetRecipe(recipeId string) (*payload.Recipe, error) {
 		frontier = nil
 		for _, row := range rows {
 			material := payload.Material{
-				ItemId: row.ChildItemId,
-				ItemName: row.ChildItemName,
-				Quantity: row.Quantity,
-				Type: row.Type,
+				ItemId:      row.ChildItemId,
+				ItemName:    row.ChildItemName,
+				Quantity:    row.Quantity,
+				Type:        row.Type,
 				IsCraftable: row.IsCraftable,
-				IsCrystal: row.IsCrystal,
-				Recipes: []payload.Recipe{},
+				IsCrystal:   row.IsCrystal,
+				Recipes:     []payload.Recipe{},
 			}
 			if err := checkMaterialAttributes(material); err != nil {
 				return nil, err
@@ -115,10 +115,10 @@ func (u *UseCase) GetRecipe(recipeId string) (*payload.Recipe, error) {
 	for _, craft := range crafts {
 		byRecipe[craft.Id] = payload.Craft{
 			RecipeId: craft.Id,
-			ItemId: craft.ItemId,
-			Name: craft.Name,
-			Job: craft.Job,
-			Pieces: craft.Pieces,
+			ItemId:   craft.ItemId,
+			Name:     craft.Name,
+			Job:      craft.Job,
+			Pieces:   craft.Pieces,
 		}
 		byItem[craft.ItemId] = append(byItem[craft.ItemId], craft.Id)
 	}
@@ -168,10 +168,10 @@ func buildRecipe(
 	defer delete(ancestors, recipeId)
 
 	result := &payload.Recipe{
-		RecipeId: recipeId,
-		ItemId: craft.ItemId,
-		Job: craft.Job,
-		Pieces: craft.Pieces,
+		RecipeId:  recipeId,
+		ItemId:    craft.ItemId,
+		Job:       craft.Job,
+		Pieces:    craft.Pieces,
 		Materials: []payload.Material{},
 	}
 	for _, ingredient := range itemMap[craft.ItemId][recipeId] {

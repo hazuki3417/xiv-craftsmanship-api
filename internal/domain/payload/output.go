@@ -18,11 +18,11 @@ type Recipe struct {
 }
 
 type Material struct {
-	ItemId   string
-	ItemName string
-	Quantity int
-	Type     string
+	ItemId      string
+	ItemName    string
+	Quantity    int
+	Type        string
 	IsCraftable bool
-	IsCrystal bool
-	Recipes  []Recipe
+	IsCrystal   bool
+	Recipes     []Recipe
 }

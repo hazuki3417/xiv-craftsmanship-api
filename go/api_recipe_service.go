@@ -40,13 +40,13 @@ func mapMaterialStruct(source *payload.Material) *Material {
 	}
 
 	return &Material{
-		ItemId:   source.ItemId,
-		ItemName: source.ItemName,
-		Quantity: int32(source.Quantity),
-		Type:     ItemType(source.Type),
+		ItemId:      source.ItemId,
+		ItemName:    source.ItemName,
+		Quantity:    int32(source.Quantity),
+		Type:        ItemType(source.Type),
 		IsCraftable: source.IsCraftable,
-		IsCrystal: source.IsCrystal,
-		Recipes:  recipes,
+		IsCrystal:   source.IsCrystal,
+		Recipes:     recipes,
 	}
 }
 

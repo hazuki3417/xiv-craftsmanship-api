@@ -13,7 +13,7 @@ func testCraft(id, itemID string) payload.Craft {
 
 func TestBuildRecipeNestedCandidates(t *testing.T) {
 	crafts := map[string]payload.Craft{
-		"root": testCraft("root", "finished"),
+		"root":   testCraft("root", "finished"),
 		"part-b": testCraft("part-b", "part"),
 		"part-a": testCraft("part-a", "part"),
 	}
@@ -62,7 +62,7 @@ func TestBuildRecipeRejectsInvalidCandidatesAndCycles(t *testing.T) {
 	}
 	materials := map[string]map[string][]payload.Material{
 		"finished": {"root": {{ItemId: "part", ItemName: "Part", Quantity: 1, Type: "material", IsCraftable: true}}},
-		"part": {"loop": {{ItemId: "finished", ItemName: "Finished", Quantity: 1, Type: "material", IsCraftable: true}}},
+		"part":     {"loop": {{ItemId: "finished", ItemName: "Finished", Quantity: 1, Type: "material", IsCraftable: true}}},
 	}
 	byItem := map[string][]string{"part": {"loop"}, "finished": {"root"}}
 	_, err := buildRecipe("root", materials, crafts, byItem, map[string]bool{})

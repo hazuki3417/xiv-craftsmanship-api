@@ -11,15 +11,11 @@
 
 package openapi
 
-
 import (
 	"errors"
 )
 
-
-
 type Material struct {
-
 	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}"`
 
 	ItemName string `json:"itemName"`
@@ -38,10 +34,10 @@ type Material struct {
 // AssertMaterialRequired checks if the required fields are not zero-ed
 func AssertMaterialRequired(obj Material) error {
 	elements := map[string]interface{}{
-		"itemId": obj.ItemId,
+		"itemId":   obj.ItemId,
 		"itemName": obj.ItemName,
 		"quantity": obj.Quantity,
-		"type": obj.Type,
+		"type":     obj.Type,
 		// Boolean false is a valid required value and must not be validated as absent.
 		"recipes": obj.Recipes,
 	}
