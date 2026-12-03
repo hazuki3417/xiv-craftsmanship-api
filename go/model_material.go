@@ -28,6 +28,10 @@ type Material struct {
 
 	Type ItemType `json:"type"`
 
+	IsCraftable bool `json:"isCraftable"`
+
+	IsCrystal bool `json:"isCrystal"`
+
 	Recipes []Recipe `json:"recipes"`
 }
 
