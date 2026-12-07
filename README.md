@@ -8,4 +8,14 @@ Requires the classification schema and finalized data from xiv-craftsmanship-db 
 
 The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained; model changes are synchronized by hand in this PR, not generator output. Regeneration and cross-repository contract checks remain to be verified.
 
-Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, depth above 50 and expanded trees exceeding 10,000 recipe/material nodes (including repeated cached branches). These limits are defensive and must be checked against the full dataset in integration tests.
+Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, depth above 50 and expanded trees exceeding 10,000 recipe/material nodes (including repeated cached branches). These limits are defensive; validate boundary behavior with synthetic fixtures and representative real recipes. Investigate actual failures before changing limits.
+
+## Dataset integration
+
+CI / Dataset Integration checks out fixed DB and Web revisions, builds the DB from the checked-in seed, compares OpenAPI documents, and exercises search and recursive recipe responses through HTTP handlers. The test is a representative sample, not a full-catalog audit. It does not deploy or change the existing deployment workflow.
+
+## Data authority and verification policy
+
+The scraping source is authoritative for game data. Do not manually rewrite source values merely to make tests pass. Verify our own extraction, transformation, relational constraints, derived attributes and API contract; do not attempt to certify every source recipe. Routine integration tests use representative real recipes and unit tests cover normal, exceptional and boundary behavior. No full-catalog recursive audit is required, including manual execution.
+
+When an issue arises, reproduce the specific recipe and compare source information, scraped records, DB import/finalization, API output and Web consumption. Fix the actual cause in the responsible layer. If the authoritative source itself is inconsistent, record the evidence and handle the affected request explicitly rather than inventing corrected data or silently returning an incomplete BOM.

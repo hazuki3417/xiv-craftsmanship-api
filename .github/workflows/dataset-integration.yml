@@ -1,0 +1,60 @@
+name: CI / Dataset Integration
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TEST_DATABASE: "1"
+      POSTGRE_SQL_HOST: localhost:5432
+      POSTGRE_SQL_USERNAME: example
+      POSTGRE_SQL_PASSWORD: example
+      POSTGRE_SQL_DB: example
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: hazuki3417/xiv-craftsmanship-db
+          ref: e5c896f899eaaeb1a3ac093cae43660dcb80ca97
+          path: fixture-db
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: hazuki3417/xiv-craftsmanship-web
+          ref: 1ce12cc04d91faafb5be3c4c73b8ba4e83fce4d8
+          path: fixture-web
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Compare OpenAPI contracts
+        run: python3 tests/compare_contract.py
+      - name: Build initialized database
+        run: docker build -t craftsmanship-integration-db -f fixture-db/docker/develop/xiv-craftsmanship-db/Dockerfile fixture-db
+      - name: Start database
+        run: docker run -d --name craftsmanship-integration-db -p 127.0.0.1:5432:5432 -e POSTGRES_USER=example -e POSTGRES_PASSWORD=example -e POSTGRES_DB=example craftsmanship-integration-db
+      - name: Wait for complete dataset
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 180); do
+            if docker exec craftsmanship-integration-db pg_isready -h 127.0.0.1 -U example -d example; then break; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' craftsmanship-integration-db)" != true ]; then exit 1; fi
+            sleep 2
+          done
+          docker exec craftsmanship-integration-db pg_isready -h 127.0.0.1 -U example -d example
+      - name: Test real dataset through HTTP handlers
+        run: go test -v -count=1 ./go ./internal/domain/repository
+      - name: Database logs
+        if: always()
+        run: docker logs craftsmanship-integration-db
+      - name: Cleanup
+        if: always()
+        run: docker rm -f craftsmanship-integration-db
