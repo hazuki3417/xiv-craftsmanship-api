@@ -34,4 +34,4 @@ Generator version is fixed to 7.12.0. `make inspect` validates the specification
 
 ## GHCR image publication
 
-Pushes to develop/main and manual dispatches from those branches publish to GHCR after API Validation, Dataset Integration and OpenAPI Generation succeed. Pull requests build without pushing. Images carry a commit SHA tag and a develop (development) or latest (main) alias. A rerun may replace a SHA tag, so pin the manifest digest for reproducible integration tests. Package visibility and read access are managed in GHCR. Existing ECR publication and production deployment are unchanged.
+Pushes to main and manual dispatches from develop/main publish to GHCR after API Validation, Dataset Integration and OpenAPI Generation succeed. Pull requests build without pushing. Images carry a commit SHA tag and a develop (last published development image) or latest (main) alias. A rerun may replace a SHA tag, so pin the manifest digest for reproducible integration tests. Package visibility and read access are managed in GHCR. Existing ECR publication and production deployment are unchanged.

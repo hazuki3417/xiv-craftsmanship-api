@@ -14,7 +14,7 @@ on:
       - 'go.mod'
       - 'go.sum'
   push:
-    branches: [develop, main]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
