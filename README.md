@@ -62,3 +62,7 @@ mainへのpush、またはdevelop/mainからの手動実行で、API Validation�
 Smoke Test・ブラウザE2Eの手順は[Web側の結合テストガイド](https://github.com/hazuki3417/xiv-craftsmanship-web/blob/develop/docs/integration-testing.md)を参照してください。
 
 開発用イメージ公開は手動とします。E2Eは手動、またはWebのdevelop向けPR・developへのpushでテスト関連差分がある場合のみ実行します。イメージ公開に連動するE2Eやリポジトリ間の自動実行連携は対象外です。Dataset Integrationは固定DB/Webリビジョンを検証する独立したAPI CIです。
+
+## PRのCI発火条件
+
+各検証CIは自身のワークフローと検証に関連するソース・データ・設定の差分があるPRでのみ実行します。Markdownのみの変更は対象外です。手動実行・GHCR公開前の再利用CIは変更パスにかかわらず実行できます。公開条件は変更しません。

@@ -3,6 +3,15 @@ name: CI / Dataset Integration
 on:
   pull_request:
     branches: [develop, main]
+    paths:
+      - "**/*.go"
+      - "go.mod"
+      - "go.sum"
+      - "openapi/**"
+      - "tests/**"
+      - ".github/workflows/dataset-integration.yml"
+      - "!**/*.md"
+      - "!**/*.mdx"
   workflow_dispatch:
   workflow_call:
 
