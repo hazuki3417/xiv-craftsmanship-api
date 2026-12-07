@@ -9,3 +9,7 @@ Requires the classification schema and finalized data from xiv-craftsmanship-db 
 The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained; model changes are synchronized by hand in this PR, not generator output. Regeneration and cross-repository contract checks remain to be verified.
 
 Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, depth above 50 and expanded trees exceeding 10,000 recipe/material nodes (including repeated cached branches). These limits are defensive and must be checked against the full dataset in integration tests.
+
+## Dataset integration
+
+CI / Dataset Integration checks out fixed DB and Web revisions, builds the DB from the checked-in seed, compares OpenAPI documents, and exercises search and recursive recipe responses through HTTP handlers. The test is a representative sample, not a full-catalog audit. It does not deploy or change the existing deployment workflow.
