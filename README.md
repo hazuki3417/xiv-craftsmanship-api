@@ -23,3 +23,11 @@ When an issue arises, reproduce the specific recipe and compare source informati
 ## OpenAPI model generation
 
 Generator version is fixed to 7.12.0. `make inspect` validates the specification; `make gen-preview` generates models twice in isolated temporary directories, compares the results and prints them; `make gen` replaces only go/model_*.go after successful generation; `make gen-check` compares committed models with fresh output. Handwritten services, controllers and domain code are not overwritten. CI regenerates twice, compares committed models with fresh output, and tests the handwritten service mapping. Generated required-field helpers are not used for outgoing JSON: the domain validates semantics, including false booleans and empty arrays.
+
+## Branch strategy
+
+- `develop` is the default and development integration branch. Create working branches from it and target normal pull requests at `develop`.
+- `main` is the release branch. Release through a `develop` → `main` pull request, rather than direct development commits.
+- Merge only after applicable CI checks succeed and explicit approval is given.
+- Delete merged working branches as routine maintenance.
+- Existing ECR publication is restricted to `main`.
