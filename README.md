@@ -19,3 +19,7 @@ CI / Dataset Integration checks out fixed DB and Web revisions, builds the DB fr
 The scraping source is authoritative for game data. Do not manually rewrite source values merely to make tests pass. Verify our own extraction, transformation, relational constraints, derived attributes and API contract; do not attempt to certify every source recipe. Routine integration tests use representative real recipes and unit tests cover normal, exceptional and boundary behavior. No full-catalog recursive audit is required, including manual execution.
 
 When an issue arises, reproduce the specific recipe and compare source information, scraped records, DB import/finalization, API output and Web consumption. Fix the actual cause in the responsible layer. If the authoritative source itself is inconsistent, record the evidence and handle the affected request explicitly rather than inventing corrected data or silently returning an incomplete BOM.
+
+## OpenAPI model generation
+
+Generator version is fixed to 7.12.0. `make inspect` validates the specification; `make gen-preview` generates models twice in isolated temporary directories, compares the results and prints them; `make gen` replaces only go/model_*.go after successful generation; `make gen-check` compares committed models with fresh output. Handwritten services, controllers and domain code are not overwritten. Initial CI previews and compiles the actual generated output before adopting it in the repository. A committed-model diff gate is enabled after the generated baseline is adopted.

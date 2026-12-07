@@ -1,0 +1,33 @@
+name: CI / OpenAPI Generation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Validate specification
+        run: make inspect
+      - name: Preview actual model output and verify determinism
+        run: make gen-preview
+      - name: Compile and test generated models with handwritten services
+        run: |
+          make gen
+          go test ./...
+      - name: Upload generated models
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-go-models
+          path: go/model_*.go
