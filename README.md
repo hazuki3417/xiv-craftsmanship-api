@@ -7,3 +7,5 @@ Search trims surrounding whitespace, treats SQL wildcard characters literally, r
 Requires the classification schema and finalized data from xiv-craftsmanship-db PR #3. Run go test ./... for unit tests; TEST_DATABASE=1 go test ./... enables repository integration tests against initialized PostgreSQL. Deployment is out of scope.
 
 The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained; model changes are synchronized by hand in this PR, not generator output. Regeneration and cross-repository contract checks remain to be verified.
+
+Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, depth above 50 and expanded trees exceeding 10,000 recipe/material nodes (including repeated cached branches). These limits are defensive and must be checked against the full dataset in integration tests.
