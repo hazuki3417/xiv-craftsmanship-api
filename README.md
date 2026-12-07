@@ -13,3 +13,5 @@ Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, d
 ## Dataset integration
 
 CI / Dataset Integration checks out fixed DB and Web revisions, builds the DB from the checked-in seed, compares OpenAPI documents, and exercises search and recursive recipe responses through HTTP handlers. The test is a representative sample, not a full-catalog audit. It does not deploy or change the existing deployment workflow.
+
+The full-catalog audit loads the real PostgreSQL catalog in two bulk queries, then runs the production recipe use case for every supported recipe. It reports failures and the maximum expanded node count and depth. This complements the representative HTTP/SQL integration test; it is not a performance benchmark of every HTTP request.
