@@ -22,11 +22,11 @@ func (s *RecipeAPIService) GetRecipe(ctx context.Context, id string) (ImplRespon
 	result, err := s.service.Domain.UseCase.GetRecipe(ctx, id)
 	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
 	if err != nil { return backendError(err), nil }
-	return Response(http.StatusOK, result), nil
+	return Response(http.StatusOK, mapRecipe(*result)), nil
 }
 
 func apiError(code int, message string) ImplResponse {
-	return Response(code, map[string]string{"error": message})
+	return Response(code, ApiError{Error: message})
 }
 
 func backendError(err error) ImplResponse {

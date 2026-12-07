@@ -19,15 +19,7 @@ jobs:
           go-version-file: go.mod
       - name: Validate specification
         run: make inspect
-      - name: Preview actual model output and verify determinism
-        run: make gen-preview
+      - name: Verify committed models against deterministic regeneration
+        run: make gen-check
       - name: Compile and test generated models with handwritten services
-        run: |
-          make gen
-          go test ./...
-      - name: Upload generated models
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-go-models
-          path: go/model_*.go
+        run: go test ./...
