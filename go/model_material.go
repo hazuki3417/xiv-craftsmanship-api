@@ -20,13 +20,17 @@ import (
 
 type Material struct {
 
-	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}"`
+	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}$"`
 
 	ItemName string `json:"itemName"`
 
 	Quantity int32 `json:"quantity"`
 
 	Type ItemType `json:"type"`
+
+	IsCraftable bool `json:"isCraftable"`
+
+	IsCrystal bool `json:"isCrystal"`
 
 	Recipes []Recipe `json:"recipes"`
 }

@@ -21,8 +21,8 @@ func main() {
 
 	// NOTE: 手動で追加すること
 	router := openapi.NewRouter(
-		openapi.NewCraftAPIController(openapi.NewCraftAPIService(domain)),
-		openapi.NewRecipeAPIController(openapi.NewRecipeAPIService(domain)),
+		openapi.NewCraftAPIController(openapi.NewCraftAPIService(domain), openapi.WithCraftAPIErrorHandler(openapi.ContractErrorHandler)),
+		openapi.NewRecipeAPIController(openapi.NewRecipeAPIService(domain), openapi.WithRecipeAPIErrorHandler(openapi.ContractErrorHandler)),
 	)
 
 	// NOTE: サービスとは別に必要なエンドポイントは個別に追加

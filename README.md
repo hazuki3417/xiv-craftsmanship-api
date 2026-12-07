@@ -1,0 +1,9 @@
+# XIV Craftsmanship API
+
+REST contract v2 follows xiv-craftsmanship-web schemas/openapi.json. Company crafting is an extension and excluded by job from search and recipe lookup. Existing database IDs remain unchanged.
+
+Search trims surrounding whitespace, treats SQL wildcard characters literally, ranks exact/prefix/other matches, and returns the first 50 of up to 51 rows. C collation is case-sensitive and deterministic; the name sort is Unicode byte order (not Japanese dictionary order). Job order follows the eight crafting jobs (both 革細工師 and historical 皮細工師 share position). Recipe candidates are sorted by recipe ID. Recipe expansion follows recipe-specific edges; no materials is a valid recipe. Missing candidates, invalid attributes and cycles are errors, not leaf fallback.
+
+Requires the classification schema and finalized data from xiv-craftsmanship-db PR #3. Run go test ./... for unit tests; TEST_DATABASE=1 go test ./... enables repository integration tests against initialized PostgreSQL. Deployment is out of scope.
+
+The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained; model changes are synchronized by hand in this PR, not generator output. Regeneration and cross-repository contract checks remain to be verified.

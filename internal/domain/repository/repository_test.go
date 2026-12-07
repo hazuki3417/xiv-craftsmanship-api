@@ -1,44 +1,29 @@
 package repository_test
 
 import (
-	"fmt"
+	"context"
+	"os"
 	"testing"
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository"
 )
 
-func TestGetParentItemId(t *testing.T) {
+func TestSearchLiteral(t *testing.T) {
+	if os.Getenv("TEST_DATABASE") != "1" { t.Skip("requires initialized PostgreSQL") }
 	container, close := internal.NewContainer()
 	defer close()
-
-	repository := repository.New(container.Logger, container.Validator, container.PostgreSQL)
-
-	ids, err := repository.GetParentItems("7058bc49df4")
-	if err != nil {
-		t.Error(err)
+	r := repository.New(container.Logger, container.Validator, container.PostgreSQL)
+	for _, query := range []string{"%", "_"} {
+		rows, err := r.GetCrafts(context.Background(), query)
+		if err != nil { t.Fatal(err) }
+		for _, row := range rows {
+			found := false
+			for _, ch := range row.Name { if string(ch) == query { found = true } }
+			if !found { t.Fatalf("wildcard matched %q", row.Name) }
+		}
 	}
-
-	fmt.Println(ids)
-}
-
-func TestGetMaterials(t *testing.T) {
-	container, close := internal.NewContainer()
-	defer close()
-
-	repository := repository.New(container.Logger, container.Validator, container.PostgreSQL)
-
-	ids := []string{
-		"5c7873bf132",
-		"63ab375b52f",
-		"37508e7e63e",
-		"a422d22ecdd",
-		"0975c5177af",
-	}
-	materials, err := repository.GetMaterials(ids)
-	if err != nil {
-		t.Error(err)
-	}
-
-	fmt.Println(materials)
+	rows, err := r.GetCrafts(context.Background(), "インゴット")
+	if err != nil { t.Fatal(err) }
+	if len(rows) == 0 || len(rows) > 51 { t.Fatalf("unexpected result count %d", len(rows)) }
 }

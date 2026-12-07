@@ -2,59 +2,50 @@ package openapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"log"
+	"database/sql"
+	"database/sql/driver"
+	"net"
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/payload"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/usecase"
+	"github.com/lib/pq"
 )
 
-type RecipeAPIService struct {
-	service *internal.Domain
+type RecipeAPIService struct { service *internal.Domain }
+
+func NewRecipeAPIService(service *internal.Domain) *RecipeAPIService { return &RecipeAPIService{service} }
+
+func (s *RecipeAPIService) GetRecipe(ctx context.Context, id string) (ImplResponse, error) {
+	result, err := s.service.Domain.UseCase.GetRecipe(ctx, id)
+	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
+	if err != nil { return backendError(err), nil }
+	return Response(http.StatusOK, result), nil
 }
 
-func NewRecipeAPIService(service *internal.Domain) *RecipeAPIService {
-	return &RecipeAPIService{service}
+func apiError(code int, message string) ImplResponse {
+	return Response(code, map[string]string{"error": message})
 }
 
-func (s *RecipeAPIService) GetRecipe(ctx context.Context, recipeId string) (ImplResponse, error) {
-	recipe, err := s.service.Domain.UseCase.GetRecipe(recipeId)
-	if err != nil {
-		return Response(http.StatusInternalServerError, nil), err
+func backendError(err error) ImplResponse {
+	log.Printf("API backend failure: %v", err)
+	var networkError net.Error
+	var pgError *pq.Error
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.Is(err, sql.ErrConnDone) || errors.Is(err, driver.ErrBadConn) ||
+		errors.As(err, &networkError) || (errors.As(err, &pgError) && (pgError.Code.Class() == "08" || pgError.Code == "57P01")) {
+		return apiError(http.StatusServiceUnavailable, "database unavailable")
 	}
-
-	tree := mapRecipeStruct(recipe)
-
-	return Response(200, tree), nil
+	return apiError(http.StatusInternalServerError, "unable to retrieve complete data")
 }
 
-func mapMaterialStruct(source *payload.Material) *Material {
-	recipes := []Recipe{}
-
-	for _, recipe := range source.Recipes {
-		recipes = append(recipes, *mapRecipeStruct(&recipe))
-	}
-
-	return &Material{
-		ItemId:   source.ItemId,
-		ItemName: source.ItemName,
-		Quantity: int32(source.Quantity),
-		Type:     ItemType(source.Type),
-		Recipes:  recipes,
-	}
-}
-
-func mapRecipeStruct(source *payload.Recipe) *Recipe {
-	// 元データの構造体を変換後の構造体にマッピング
-	materials := []Material{}
-	for _, material := range source.Materials {
-		materials = append(materials, *mapMaterialStruct(&material))
-	}
-
-	return &Recipe{
-		RecipeId:  source.RecipeId,
-		ItemId:    source.ItemId,
-		Job:       source.Job,
-		Pieces:    int32(source.Pieces),
-		Materials: materials,
-	}
+// ContractErrorHandler keeps request parsing errors in the same JSON envelope.
+func ContractErrorHandler(w http.ResponseWriter, _ *http.Request, err error, result *ImplResponse) {
+	var required *RequiredError
+	var parsing *ParsingError
+	response := apiError(http.StatusInternalServerError, "request failed")
+	if errors.As(err, &required) || errors.As(err, &parsing) { response = apiError(http.StatusBadRequest, "invalid request") }
+	if result != nil && result.Code >= 400 { response = apiError(result.Code, "request failed") }
+	_ = EncodeJSONResponse(response.Body, &response.Code, w)
 }

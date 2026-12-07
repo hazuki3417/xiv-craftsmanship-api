@@ -1,213 +1,313 @@
-openapi: 3.0.2
-servers:
-  - url: 'http://localhost:8080'
-    description: localhost
-info:
-  description: xiv-craftsmanship-api
-  version: 1.0.0
-  title: xiv-craftsmanship-api
-  termsOfService: 'https://github.com/hazuki3417/xiv-craftsmanship-api'
-  contact:
-    url: 'https://github.com/hazuki3417/xiv-craftsmanship-web'
-    email: hazuki3417@gmail.com
-    name: hazuki3417
-  license:
-    name: MIT
-    url: 'https://github.com/hazuki3417/xiv-craftsmanship-db'
-paths:
-  /craft:
-    get:
-      summary: craft
-      tags:
-        - craft
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Craft'
-        '400':
-          description: Bad Request
-      operationId: get-craft
-      parameters:
-        - schema:
-            type: string
-          in: query
-          name: name
-          required: true
-          description: 製作アイテム名
-      description: craft
-    parameters: []
-  '/recipe/{recipeId}':
-    get:
-      summary: recipe
-      tags:
-        - recipe
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Recipe'
-        '400':
-          description: Bad Request
-        '404':
-          description: Not Found
-      operationId: get-recipe
-      description: recipe
-      parameters: []
-    parameters:
-      - schema:
-          type: string
-        name: recipeId
-        in: path
-        required: true
-        description: レシピID
-externalDocs:
-  description: Find out more about Swagger
-  url: 'http://swagger.io'
-components:
-  schemas:
-    Craft:
-      title: Craft
-      x-stoplight:
-        id: kv5zpkg88x0ax
-      type: object
-      additionalProperties: false
-      required:
-        - recipeId
-        - itemId
-        - name
-        - pieces
-        - job
-        - itemLevel
-        - craftLevel
-      properties:
-        recipeId:
-          $ref: '#/components/schemas/RecipeId'
-        itemId:
-          $ref: '#/components/schemas/ItemId'
-        name:
-          type: string
-          x-stoplight:
-            id: hsckae7mm9j1m
-        pieces:
-          type: integer
-          x-stoplight:
-            id: kuy3sy67nju5e
-          minimum: 1
-          maximum: 999
-        job:
-          type: string
-          x-stoplight:
-            id: j91gqw1bgusp6
-        itemLevel:
-          type: integer
-          x-stoplight:
-            id: cmtv40zaoqy3c
-          nullable: true
-        craftLevel:
-          type: integer
-          x-stoplight:
-            id: 7t9io51fndra8
-    RecipeId:
-      title: RecipeId
-      x-stoplight:
-        id: 5lxsqfx98357g
-      type: string
-      pattern: '^[0-9a-z]{11}'
-    ItemId:
-      title: ItemId
-      x-stoplight:
-        id: cv35svuwmrclk
-      type: string
-      pattern: '^[0-9a-z]{11}'
-    Recipe:
-      title: Recipe
-      x-stoplight:
-        id: cqocrs77ylh56
-      type: object
-      additionalProperties: false
-      properties:
-        recipeId:
-          $ref: '#/components/schemas/RecipeId'
-        itemId:
-          $ref: '#/components/schemas/ItemId'
-        job:
-          type: string
-          x-stoplight:
-            id: lpu4va78wbbv7
-        pieces:
-          type: integer
-          x-stoplight:
-            id: q2de69wb5kvhs
-          minimum: 1
-        materials:
-          type: array
-          x-stoplight:
-            id: rvvoppqcifnuw
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/Material'
-      required:
-        - recipeId
-        - itemId
-        - job
-        - pieces
-        - materials
-    Material:
-      title: Material
-      x-stoplight:
-        id: 8b9jqdh25vrsb
-      type: object
-      additionalProperties: false
-      properties:
-        itemId:
-          $ref: '#/components/schemas/ItemId'
-        itemName:
-          type: string
-          x-stoplight:
-            id: ccmqsj2kfzq5s
-        quantity:
-          type: integer
-          x-stoplight:
-            id: zl5r7dvsm0ip2
-          default: 1
-          minimum: 1
-          maximum: 999
-        type:
-          $ref: '#/components/schemas/ItemType'
-        recipes:
-          x-stoplight:
-            id: 4jvv6s358u30a
-          type: array
-          uniqueItems: true
-          items:
-            $ref: '#/components/schemas/Recipe'
-      required:
-        - itemId
-        - itemName
-        - quantity
-        - type
-        - recipes
-    ItemType:
-      title: ItemType
-      x-stoplight:
-        id: zn5crzyo5c0sf
-      type: string
-      enum:
-        - material
-        - crystal
-      description: ''
-  requestBodies: {}
-  securitySchemes: {}
-  parameters: {}
-tags:
-  - name: craft
-    description: クラフト
-  - name: recipe
-    description: レシピ
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "XIV Craftsmanship API",
+    "version": "2.0.0",
+    "description": "計画・調達・製作画面のREST契約。DB/API実装はこの契約に従う。"
+  },
+  "paths": {
+    "/craft": {
+      "get": {
+        "operationId": "getCraft",
+        "summary": "製作品検索",
+        "description": "前後の空白を除去し、部分一致。全候補を完全一致、前方一致、その他の順に順位付け。同順位はアイテム名、製作レベル、製作ジョブ順、recipeId順。最大50レシピ。51件以上のみhasMore=true。",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "検索結果（0件も成功）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CraftSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "エラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "エラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "エラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "craft"
+        ]
+      }
+    },
+    "/recipe/{recipeId}": {
+      "get": {
+        "operationId": "getRecipe",
+        "summary": "製作レシピと再帰的な素材・候補レシピ",
+        "description": "未登録・登録済み・復元で同一レスポンスを利用。404は存在しないことが確定した場合に限る。",
+        "parameters": [
+          {
+            "name": "recipeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/RecipeId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "レシピ詳細",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "エラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "エラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "エラー",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "recipe"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ItemId": {
+        "type": "string",
+        "pattern": "^[0-9a-z]{11}$"
+      },
+      "RecipeId": {
+        "type": "string",
+        "pattern": "^[0-9a-z]{11}$"
+      },
+      "ItemType": {
+        "type": "string",
+        "enum": [
+          "material",
+          "crystal"
+        ]
+      },
+      "Craft": {
+        "type": "object",
+        "required": [
+          "recipeId",
+          "itemId",
+          "name",
+          "job",
+          "craftLevel",
+          "pieces",
+          "itemLevel"
+        ],
+        "properties": {
+          "recipeId": {
+            "$ref": "#/components/schemas/RecipeId"
+          },
+          "itemId": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "job": {
+            "type": "string",
+            "minLength": 1
+          },
+          "craftLevel": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pieces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "itemLevel": {
+            "type": "integer",
+            "minimum": 1,
+            "nullable": true
+          }
+        }
+      },
+      "CraftSearchResult": {
+        "type": "object",
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/Craft"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "一致候補が50件を超える場合のみtrue。trueならitemsは50件。"
+          }
+        }
+      },
+      "Recipe": {
+        "type": "object",
+        "required": [
+          "recipeId",
+          "itemId",
+          "itemName",
+          "job",
+          "craftLevel",
+          "pieces",
+          "materials"
+        ],
+        "properties": {
+          "recipeId": {
+            "$ref": "#/components/schemas/RecipeId"
+          },
+          "itemId": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "itemName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "job": {
+            "type": "string",
+            "minLength": 1
+          },
+          "craftLevel": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pieces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Material"
+            }
+          }
+        }
+      },
+      "Material": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "itemName",
+          "quantity",
+          "type",
+          "isCraftable",
+          "isCrystal",
+          "recipes"
+        ],
+        "description": "分類属性と候補数は相互に整合する。中間素材はisCraftable=true,isCrystal=false,type=material,候補1件以上。末端素材はfalse,false,material,候補0件。クリスタルはfalse,true,crystal,候補0件。候補は当該itemIdの出力のみ。",
+        "properties": {
+          "itemId": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "itemName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "type": {
+            "$ref": "#/components/schemas/ItemType"
+          },
+          "isCraftable": {
+            "type": "boolean"
+          },
+          "isCrystal": {
+            "type": "boolean"
+          },
+          "recipes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recipe"
+            }
+          }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
