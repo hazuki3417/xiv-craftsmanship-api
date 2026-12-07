@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: hazuki3417/xiv-craftsmanship-web
-          ref: 1ce12cc04d91faafb5be3c4c73b8ba4e83fce4d8
+          ref: 0872a1558e82a2add0b692acd8f2c13c576d8f21
           path: fixture-web
           persist-credentials: false
       - uses: actions/setup-go@v5

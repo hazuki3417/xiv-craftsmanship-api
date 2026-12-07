@@ -6,7 +6,7 @@ Search trims surrounding whitespace, treats SQL wildcard characters literally, r
 
 Requires the classification schema and finalized data from xiv-craftsmanship-db PR #3. Run go test ./... for unit tests; TEST_DATABASE=1 go test ./... enables repository integration tests against initialized PostgreSQL. Deployment is out of scope.
 
-The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained; model changes are synchronized by hand in this PR, not generator output. Regeneration and cross-repository contract checks remain to be verified.
+The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained. Transport models are generated, and services map validated domain payloads to those models. Cross-repository contract checks run in Dataset Integration.
 
 Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, depth above 50 and expanded trees exceeding 10,000 recipe/material nodes (including repeated cached branches). These limits are defensive; validate boundary behavior with synthetic fixtures and representative real recipes. Investigate actual failures before changing limits.
 
@@ -19,3 +19,7 @@ CI / Dataset Integration checks out fixed DB and Web revisions, builds the DB fr
 The scraping source is authoritative for game data. Do not manually rewrite source values merely to make tests pass. Verify our own extraction, transformation, relational constraints, derived attributes and API contract; do not attempt to certify every source recipe. Routine integration tests use representative real recipes and unit tests cover normal, exceptional and boundary behavior. No full-catalog recursive audit is required, including manual execution.
 
 When an issue arises, reproduce the specific recipe and compare source information, scraped records, DB import/finalization, API output and Web consumption. Fix the actual cause in the responsible layer. If the authoritative source itself is inconsistent, record the evidence and handle the affected request explicitly rather than inventing corrected data or silently returning an incomplete BOM.
+
+## OpenAPI model generation
+
+Generator version is fixed to 7.12.0. `make inspect` validates the specification; `make gen-preview` generates models twice in isolated temporary directories, compares the results and prints them; `make gen` replaces only go/model_*.go after successful generation; `make gen-check` compares committed models with fresh output. Handwritten services, controllers and domain code are not overwritten. CI regenerates twice, compares committed models with fresh output, and tests the handwritten service mapping. Generated required-field helpers are not used for outgoing JSON: the domain validates semantics, including false booleans and empty arrays.
