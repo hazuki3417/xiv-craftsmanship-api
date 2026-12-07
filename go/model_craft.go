@@ -20,9 +20,9 @@ import (
 
 type Craft struct {
 
-	RecipeId string `json:"recipeId" validate:"regexp=^[0-9a-z]{11}"`
+	RecipeId string `json:"recipeId" validate:"regexp=^[0-9a-z]{11}$"`
 
-	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}"`
+	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}$"`
 
 	Name string `json:"name"`
 
@@ -32,7 +32,7 @@ type Craft struct {
 
 	ItemLevel *int32 `json:"itemLevel"`
 
-	CraftLevel *int32 `json:"craftLevel"`
+	CraftLevel int32 `json:"craftLevel"`
 }
 
 // AssertCraftRequired checks if the required fields are not zero-ed
@@ -43,7 +43,6 @@ func AssertCraftRequired(obj Craft) error {
 		"name": obj.Name,
 		"pieces": obj.Pieces,
 		"job": obj.Job,
-		"itemLevel": obj.ItemLevel,
 		"craftLevel": obj.CraftLevel,
 	}
 	for name, el := range elements {

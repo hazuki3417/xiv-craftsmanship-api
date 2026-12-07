@@ -20,9 +20,13 @@ import (
 
 type Recipe struct {
 
-	RecipeId string `json:"recipeId" validate:"regexp=^[0-9a-z]{11}"`
+	RecipeId string `json:"recipeId" validate:"regexp=^[0-9a-z]{11}$"`
 
-	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}"`
+	ItemId string `json:"itemId" validate:"regexp=^[0-9a-z]{11}$"`
+
+	ItemName string `json:"itemName"`
+
+	CraftLevel int32 `json:"craftLevel"`
 
 	Job string `json:"job"`
 
@@ -37,6 +41,8 @@ func AssertRecipeRequired(obj Recipe) error {
 		"recipeId": obj.RecipeId,
 		"itemId": obj.ItemId,
 		"job": obj.Job,
+		"itemName": obj.ItemName,
+		"craftLevel": obj.CraftLevel,
 		"pieces": obj.Pieces,
 		"materials": obj.Materials,
 	}
