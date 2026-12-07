@@ -4,7 +4,7 @@ REST contract v2 follows xiv-craftsmanship-web schemas/openapi.json. Company cra
 
 Search trims surrounding whitespace, treats SQL wildcard characters literally, ranks exact/prefix/other matches, and returns the first 50 of up to 51 rows. C collation is case-sensitive and deterministic; the name sort is Unicode byte order (not Japanese dictionary order). Job order follows the eight crafting jobs (both 革細工師 and historical 皮細工師 share position). Recipe candidates are sorted by recipe ID. Recipe expansion follows recipe-specific edges; no materials is a valid recipe. Missing candidates, invalid attributes and cycles are errors, not leaf fallback.
 
-Requires the classification schema and finalized data from xiv-craftsmanship-db PR #3. Run go test ./... for unit tests; TEST_DATABASE=1 go test ./... enables repository integration tests against initialized PostgreSQL. Deployment is out of scope.
+Requires the classification schema and finalized data from xiv-craftsmanship-db PR #3. Run go test ./... for unit tests; TEST_DATABASE=1 go test ./... enables repository integration tests against initialized PostgreSQL. Service deployment is a separate phase. Published-image integration has been verified for representative Web/API/DB user flows (Web PR #46, 2026-12-07).
 
 The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained. Transport models are generated, and services map validated domain payloads to those models. Cross-repository contract checks run in Dataset Integration.
 
@@ -34,4 +34,8 @@ Generator version is fixed to 7.12.0. `make inspect` validates the specification
 
 ## GHCR image publication
 
-Pushes to main and manual dispatches from develop/main publish to GHCR after API Validation, Dataset Integration and OpenAPI Generation succeed. Pull requests build without pushing. Images carry a commit SHA tag and a develop (last published development image) or latest (main) alias. A rerun may replace a SHA tag, so pin the manifest digest for reproducible integration tests. Package visibility and read access are managed in GHCR. Existing ECR publication and production deployment are unchanged.
+Pushes to main and manual dispatches from develop/main publish to GHCR after API Validation, Dataset Integration and OpenAPI Generation succeed. Pull requests build without pushing. Images carry a commit SHA tag and a develop (last published development image) or latest (main) alias. A rerun may replace a SHA tag. The three-layer application integration suite uses image tags directly (develop by default; a SHA tag can be selected when needed). The Smoke Test records actual image IDs and RepoDigests rather than resolving digests in advance. Package visibility and read access are managed in GHCR. Existing ECR publication and production deployment are unchanged.
+
+## Three-layer application integration
+
+See [Web integration testing](https://github.com/hazuki3417/xiv-craftsmanship-web/blob/develop/docs/integration-testing.md) for Smoke and browser E2E. Develop image publication is manual; the existing main publication rules remain unchanged. E2E is manual or triggered by E2E-related changes in Web PRs targeting develop and pushes to develop. Image publication does not trigger E2E, and cross-repository workflow chaining is out of scope. Dataset Integration remains an independent API CI that checks fixed DB/Web revisions.
