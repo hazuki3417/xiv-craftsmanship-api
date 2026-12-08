@@ -1,0 +1,43 @@
+name: Temporary Fixture Transfer
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - ".github/workflows/api-contract-transfer.yml"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transfer:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'test/api-contract'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-contract-capture
+          run-id: 47998241864
+          github-token: ${{ github.token }}
+          path: capture
+      - name: Emit fixed artifact records for transfer
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('capture')
+          cases = json.loads((p/'cases.json').read_text())
+          assert len(cases) == 43
+          for c in cases:
+              if c['id'].startswith('X01-'):
+                  continue
+              m = json.loads((p/(c['id']+'.json')).read_text())
+              assert not m['errors']
+              raw = (p/(c['id']+'.body')).read_text()
+              is_json = m['contentType'].lower().startswith('application/json')
+              row = dict(id=c['id'], method=c.get('method','GET'), path=c['path'],
+                         phase=c.get('phase','normal'), status=m['status'],
+                         contentType=m['contentType'], json=is_json,
+                         body=json.loads(raw) if is_json else raw)
+              for key in ('count','hasMore'):
+                  if key in c: row[key]=c[key]
+              print('FIXTURE_RECORD '+json.dumps(row,ensure_ascii=False,separators=(',',':')))
+          PY
