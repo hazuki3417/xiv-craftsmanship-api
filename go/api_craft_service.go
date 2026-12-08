@@ -17,5 +17,7 @@ func (s *CraftAPIService) GetCraft(ctx context.Context, name string) (ImplRespon
 	result, err := s.service.Domain.UseCase.GetCrafts(ctx, name)
 	if errors.Is(err, usecase.ErrInvalidSearch) { return apiError(http.StatusBadRequest, "name is required"), nil }
 	if err != nil { return backendError(err), nil }
-	return Response(http.StatusOK, mapCraftSearch(result)), nil
+	response := mapCraftSearch(result)
+	for i, j := 0, len(response.Items)-1; i < j; i, j = i+1, j-1 { response.Items[i], response.Items[j] = response.Items[j], response.Items[i] }
+	return Response(http.StatusOK, response), nil
 }
