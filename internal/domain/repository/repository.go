@@ -3,20 +3,16 @@ package repository
 import (
 	"context"
 
-	validator "github.com/go-playground/validator/v10"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository/schema"
 	"github.com/jmoiron/sqlx"
-	"go.uber.org/zap"
 )
 
 type Repository struct {
-	logger *zap.Logger
-	validator *validator.Validate
 	postgresql *sqlx.DB
 }
 
-func New(logger *zap.Logger, validator *validator.Validate, postgresql *sqlx.DB) *Repository {
-	return &Repository{logger: logger, validator: validator, postgresql: postgresql}
+func New(postgresql *sqlx.DB) *Repository {
+	return &Repository{postgresql: postgresql}
 }
 
 // Company crafting is retained in the dataset but not exposed by this API version.

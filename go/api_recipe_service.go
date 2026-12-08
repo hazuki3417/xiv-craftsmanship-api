@@ -9,17 +9,22 @@ import (
 	"database/sql/driver"
 	"net"
 
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/payload"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/usecase"
 	"github.com/lib/pq"
 )
 
-type RecipeAPIService struct { service *internal.Domain }
+// RecipeUseCase defines the operation required by this HTTP adapter.
+type RecipeUseCase interface {
+	GetRecipe(context.Context, string) (*payload.Recipe, error)
+}
 
-func NewRecipeAPIService(service *internal.Domain) *RecipeAPIService { return &RecipeAPIService{service} }
+type RecipeAPIService struct { service RecipeUseCase }
+
+func NewRecipeAPIService(service RecipeUseCase) *RecipeAPIService { return &RecipeAPIService{service: service} }
 
 func (s *RecipeAPIService) GetRecipe(ctx context.Context, id string) (ImplResponse, error) {
-	result, err := s.service.Domain.UseCase.GetRecipe(ctx, id)
+	result, err := s.service.GetRecipe(ctx, id)
 	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
 	if err != nil { return backendError(err), nil }
 	return Response(http.StatusOK, mapRecipe(*result)), nil

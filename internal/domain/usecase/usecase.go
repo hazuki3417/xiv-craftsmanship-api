@@ -12,8 +12,6 @@ import (
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/payload"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository/schema"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/service"
-	"go.uber.org/zap"
 )
 
 var (
@@ -24,13 +22,11 @@ var (
 )
 
 type UseCase struct {
-	logger *zap.Logger
-	service *service.Service
 	repository repository.RepositoryInterface
 }
 
-func New(logger *zap.Logger, service *service.Service, repository repository.RepositoryInterface) *UseCase {
-	return &UseCase{logger: logger, service: service, repository: repository}
+func New(repository repository.RepositoryInterface) *UseCase {
+	return &UseCase{repository: repository}
 }
 
 func validCraft(c *schema.Craft) bool {

@@ -14,14 +14,16 @@ import (
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/payload"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/usecase"
 )
 
 func TestDatasetHTTP(t *testing.T) {
 	if os.Getenv("TEST_DATABASE") != "1" { t.Skip("requires initialized PostgreSQL") }
 	container, close := internal.NewContainer()
 	defer close()
-	domain := internal.NewDomain(container.Logger, container.Validator, container.PostgreSQL)
-	router := NewRouter(NewCraftAPIController(NewCraftAPIService(domain), WithCraftAPIErrorHandler(ContractErrorHandler)), NewRecipeAPIController(NewRecipeAPIService(domain), WithRecipeAPIErrorHandler(ContractErrorHandler)))
+	service := usecase.New(repository.New(container.PostgreSQL))
+	router := NewRouter(NewCraftAPIController(NewCraftAPIService(service), WithCraftAPIErrorHandler(ContractErrorHandler)), NewRecipeAPIController(NewRecipeAPIService(service), WithRecipeAPIErrorHandler(ContractErrorHandler)))
 	request := func(path string, status int, target interface{}) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

@@ -4,7 +4,6 @@ import (
 	"os"
 
 	"github.com/caarlos0/env/v6"
-	validator "github.com/go-playground/validator/v10"
 	"github.com/jmoiron/sqlx"
 	"github.com/joho/godotenv"
 	_ "github.com/lib/pq"
@@ -19,7 +18,6 @@ const (
 type Container struct {
 	Logger     *zap.Logger
 	Env        *Env
-	Validator  *validator.Validate
 	PostgreSQL *sqlx.DB
 }
 
@@ -41,7 +39,6 @@ func NewContainer() (*Container, func()) {
 	return &Container{
 			Logger:     logger,
 			Env:        env,
-			Validator:  validator.New(),
 			PostgreSQL: postgresql,
 		}, func() { // defer func
 			defer logger.Sync()

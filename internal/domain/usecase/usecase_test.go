@@ -9,7 +9,6 @@ import (
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository/schema"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/usecase"
-	"go.uber.org/zap"
 )
 
 type fixture struct {
@@ -31,7 +30,7 @@ func TestSearch(t *testing.T) {
 	for _,n:=range []int{0,50,51} {
 		f:=fixture{}
 		for i:=0;i<n;i++ {f.rows=append(f.rows,craft("recipe00001","item0000001"))}
-		u:=usecase.New(zap.NewNop(),nil,f)
+		u:=usecase.New(f)
 		result,err:=u.GetCrafts(ctx," 素材 ")
 		if err!=nil {t.Fatal(err)}
 		if result.Items==nil || len(result.Items)!=min(n,50) || result.HasMore!=(n>50) {t.Fatalf("unexpected search result %+v",result)}
@@ -45,7 +44,7 @@ func TestRecipe(t *testing.T) {
 	child:=craft("recipe00002","item0000002")
 	m:=&schema.Material{RecipeId:root.Id,ParentItemId:root.ItemId,ChildItemId:child.ItemId,ChildItemName:child.Name,Quantity:2,Type:"material",IsCraftable:true}
 	f:=fixture{byID:map[string]*schema.Craft{root.Id:root,child.Id:child},byItem:map[string][]*schema.Craft{child.ItemId:{child},root.ItemId:{root}},materials:map[string][]*schema.Material{root.Id:{m}}}
-	u:=usecase.New(zap.NewNop(),nil,f)
+	u:=usecase.New(f)
 	result,err:=u.GetRecipe(ctx,root.Id)
 	if err!=nil {t.Fatal(err)}
 	if len(result.Materials)!=1 || len(result.Materials[0].Recipes)!=1 || result.Materials[0].Recipes[0].Materials==nil || result.ItemName!=root.Name || result.CraftLevel!=1 {t.Fatalf("unexpected tree %+v",result)}
@@ -66,7 +65,7 @@ func TestAlternativeRecipesAndClassification(t *testing.T) {
 	part := &schema.Material{RecipeId: root.Id, ParentItemId: root.ItemId, ChildItemId: a.ItemId, ChildItemName: a.Name, Quantity: 2, Type: "material", IsCraftable: true}
 	crystal := &schema.Material{RecipeId: root.Id, ParentItemId: root.ItemId, ChildItemId: "item0000003", ChildItemName: "Crystal", Quantity: 1, Type: "crystal", IsCrystal: true}
 	f := fixture{byID: map[string]*schema.Craft{root.Id: root}, byItem: map[string][]*schema.Craft{a.ItemId: {b,a}}, materials: map[string][]*schema.Material{root.Id: {part,crystal}}}
-	u := usecase.New(zap.NewNop(),nil,f)
+	u := usecase.New(f)
 	result, err := u.GetRecipe(ctx,root.Id)
 	if err != nil { t.Fatal(err) }
 	if len(result.Materials) != 2 { t.Fatal("missing materials") }
@@ -93,6 +92,6 @@ func TestExpandedTreeLimit(t *testing.T) {
 		}
 		previous=c
 	}
-	u:=usecase.New(zap.NewNop(),nil,f)
+	u:=usecase.New(f)
 	if _,err:=u.GetRecipe(ctx,"r0000000000");!errors.Is(err,usecase.ErrInconsistent){t.Fatalf("expected expanded tree limit, got %v",err)}
 }
