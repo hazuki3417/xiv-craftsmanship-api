@@ -5,15 +5,18 @@ import (
 	"os"
 	"testing"
 
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/config"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/observability"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/infrastructure/postgres"
 )
 
 func TestSearchLiteral(t *testing.T) {
 	if os.Getenv("TEST_DATABASE") != "1" { t.Skip("requires initialized PostgreSQL") }
-	container, close := internal.NewContainer()
+	logger := observability.NewLogger()
+	defer logger.Sync()
+	db, close := postgres.Connect(config.Load(logger), logger)
 	defer close()
-	r := postgres.New(container.PostgreSQL)
+	r := postgres.New(db)
 	for _, query := range []string{"%", "_"} {
 		rows, err := r.GetCrafts(context.Background(), query)
 		if err != nil { t.Fatal(err) }

@@ -1,4 +1,4 @@
-package handlefunc
+package openapi
 
 import (
 	"net/http"
@@ -9,6 +9,6 @@ func GetHealth(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte("OK"))
 }
 
-func GetOpenApi(w http.ResponseWriter, r *http.Request) {
+func GetOpenAPI(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, "api/openapi.yaml")
 }

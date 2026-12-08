@@ -20,14 +20,23 @@ Issue #12で合意した初期設計基準。xiv-craftsmanship-apiで実装・�
 - Go標準error、errors.Is/As、wrappingを利用し、外部契約の変換はPresentation。ログは適切な境界で記録。
 - 短い小文字package名、意味のあるファイル名、ID等のGoの略語慣習、gofmt。context.ContextはI/O関数の先頭引数。
 - Transaction境界はApplicationが決め、具体実装はInfrastructure。複数Repositoryや非同期処理の詳細は必要時に設計し、本APIに不要な機能を実装しない。
-- 生成モデルは現行のgo/model_*.goのみ。生成コマンドで管理し手動編集しない。
+- 生成モデルはinternal/presentation/openapi/model_*.goのみ。生成コマンドで管理し手動編集しない。
 
 ## テストと移行
 標準testingと手書きStub/Fakeを基本に、Domainの純粋なルール、Applicationの異常系、PresentationのHTTP変換、実DBのSQLを独立して検証する。固定k6は外部契約の回帰検証であり、内部テストの代替ではない。既存テストの機械的なimport/constructor追従は許容するが、期待値・ケース・skip条件を弱めない。
 
 固定基準: develop 23ef26e68b71be5287271f4dc486408159185dee。tests/api-contract/、api-contract.yml、OpenAPI契約、固定DB/Webリビジョン、期待値・実行条件は変更禁止。SQL・検索順位・再帰展開・制限・エラー・起動挙動は維持する。
 
-## 現在の移行段階
-最初の変更ではBootstrapを追加し、不要なDomain/Factory/空Serviceと未使用の注入依存を除去する。HTTPアダプターが必要なUseCase interfaceを所有する。既存のgo/、internal/domain/repository、ルートmain.goはDataset Integration、生成スクリプト、Docker buildとの整合性のため維持する。DB型への依存、DBエラー分類、最終的な物理配置は次工程の対象。validatorのmodule整理はgo mod tidyによる確認ができる段階で行う。
+## 現在の構成
+- main.go: 実行入口
+- internal/bootstrap: 手動DIと終了処理
+- internal/config: 環境設定
+- internal/observability: Logger
+- internal/domain: DB非依存のモデルと純粋な検証
+- internal/application: Service、検索、再帰展開、Port、Output、エラー
+- internal/infrastructure/postgres: SQL、接続、DB型とモデルの変換、技術エラー分類
+- internal/presentation/openapi: HTTPアダプターと生成モデル。旧生成由来のルーター等は既存挙動を維持し、モデルのみ再生成対象とする。
+
+単一プロセスなのでルートmainを維持。検索・レシピ取得は同一製作ドメインのServiceにまとめる。DB行は同じフィールド構造を持つ別型から明示変換する。Application OutputのJSONタグは既存の変換検証に必要なため維持する。DB障害分類はPostgreSQL境界、ContextキャンセルはPresentationでも分類する。起動時の異常終了や /openapi.yaml の既存挙動は変更しない。Dataset Integrationの対象パスと生成モデルの配置先のみ機械的に変更し、固定k6は不変。
 
 設計の初期基準と実装済み状態は区別し、重要な課題はIssue #12に記録する。固定k6、Dataset Integration、Go Test/Vet/Build、OpenAPI Generation、Docker/GHCR buildを各コード変更PRで確認する。マージ・公開は明示承認を要する。

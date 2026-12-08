@@ -4,11 +4,11 @@ package bootstrap
 import (
 	"net/http"
 
-	openapi "github.com/hazuki3417/xiv-craftsmanship-api/go"
-	"github.com/hazuki3417/xiv-craftsmanship-api/handlefunc"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/infrastructure/postgres"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/application"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/config"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/infrastructure/postgres"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/observability"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/presentation/openapi"
 )
 
 type API struct {
@@ -17,14 +17,19 @@ type API struct {
 }
 
 func NewAPI() (*API, func()) {
-	container, close := internal.NewContainer()
-	service := application.New(postgres.New(container.PostgreSQL))
+	logger := observability.NewLogger()
+	env := config.Load(logger)
+	db, disconnect := postgres.Connect(env, logger)
+	service := application.New(postgres.New(db))
 	router := openapi.NewRouter(
 		openapi.NewCraftAPIController(openapi.NewCraftAPIService(service), openapi.WithCraftAPIErrorHandler(openapi.ContractErrorHandler)),
 		openapi.NewRecipeAPIController(openapi.NewRecipeAPIService(service), openapi.WithRecipeAPIErrorHandler(openapi.ContractErrorHandler)),
 	)
-	router.HandleFunc("/health", handlefunc.GetHealth)
-	router.HandleFunc("/openapi.yaml", handlefunc.GetOpenApi)
+	router.HandleFunc("/health", openapi.GetHealth)
+	router.HandleFunc("/openapi.yaml", openapi.GetOpenAPI)
 
-	return &API{Port: container.Env.Port, Handler: router}, close
+	return &API{Port: env.Port, Handler: router}, func() {
+		defer logger.Sync()
+		defer disconnect()
+	}
 }

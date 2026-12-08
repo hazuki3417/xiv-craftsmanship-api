@@ -1,29 +1,4 @@
 services:
-  # xiv-craftsmanship-api:
-  #   build:
-  #     context: .
-  #     dockerfile: ./docker/develop/xiv-craftsmanship-api/Dockerfile
-  #   image: xiv-craftsmanship-api
-  #   hostname: xiv-craftsmanship-api
-  #   container_name: xiv-craftsmanship-api
-  #   networks:
-  #     - xiv-craftsmanship-api-network
-  #   extra_hosts:
-  #     - host.docker.internal:host-gateway
-  #   depends_on:
-  #     - xiv-craftsmanship-db
-  #   environment:
-  #     STAGE: development
-  #     PORT: 8080
-  #     POSTGRE_SQL_HOST: xiv-craftsmanship-db:5432
-  #     POSTGRE_SQL_USERNAME: example
-  #     POSTGRE_SQL_PASSWORD: example
-  #     POSTGRE_SQL_DB: example
-  #   ports:
-  #     - 8080:8080
-  #   profiles:
-  #     - test-image
-
   xiv-craftsmanship-db:
     image: xiv-craftsmanship-db
     hostname: xiv-craftsmanship-db

@@ -12,16 +12,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/config"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/observability"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/application"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/infrastructure/postgres"
 )
 
 func TestDatasetHTTP(t *testing.T) {
 	if os.Getenv("TEST_DATABASE") != "1" { t.Skip("requires initialized PostgreSQL") }
-	container, close := internal.NewContainer()
+	logger := observability.NewLogger()
+	defer logger.Sync()
+	db, close := postgres.Connect(config.Load(logger), logger)
 	defer close()
-	service := application.New(postgres.New(container.PostgreSQL))
+	service := application.New(postgres.New(db))
 	router := NewRouter(NewCraftAPIController(NewCraftAPIService(service), WithCraftAPIErrorHandler(ContractErrorHandler)), NewRecipeAPIController(NewRecipeAPIService(service), WithRecipeAPIErrorHandler(ContractErrorHandler)))
 	request := func(path string, status int, target interface{}) {
 		t.Helper()
