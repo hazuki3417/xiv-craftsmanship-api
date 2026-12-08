@@ -1,8 +1,8 @@
-package payload
+package application
 
 type Craft struct {
-	RecipeId string `json:"recipeId"`
-	ItemId string `json:"itemId"`
+	RecipeID string `json:"recipeId"`
+	ItemID string `json:"itemId"`
 	Name string `json:"name"`
 	Job string `json:"job"`
 	Pieces int `json:"pieces"`
@@ -16,8 +16,8 @@ type CraftSearchResult struct {
 }
 
 type Recipe struct {
-	RecipeId string `json:"recipeId"`
-	ItemId string `json:"itemId"`
+	RecipeID string `json:"recipeId"`
+	ItemID string `json:"itemId"`
 	ItemName string `json:"itemName"`
 	Job string `json:"job"`
 	CraftLevel int `json:"craftLevel"`
@@ -26,7 +26,7 @@ type Recipe struct {
 }
 
 type Material struct {
-	ItemId string `json:"itemId"`
+	ItemID string `json:"itemId"`
 	ItemName string `json:"itemName"`
 	Quantity int `json:"quantity"`
 	Type string `json:"type"`

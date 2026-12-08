@@ -1,8 +1,8 @@
-package schema
+package postgres
 
-type Craft struct {
-	Id string `db:"recipe_id"`
-	ItemId string `db:"item_id"`
+type craftRow struct {
+	ID string `db:"recipe_id"`
+	ItemID string `db:"item_id"`
 	Name string `db:"name"`
 	Pieces int `db:"pieces"`
 	Job string `db:"job"`
@@ -10,11 +10,11 @@ type Craft struct {
 	RecipeLevel *int `db:"recipe_level"`
 }
 
-type Material struct {
-	Id string `db:"id"`
-	RecipeId string `db:"recipe_id"`
-	ParentItemId string `db:"parent_item_id"`
-	ChildItemId string `db:"child_item_id"`
+type materialRow struct {
+	ID string `db:"id"`
+	RecipeID string `db:"recipe_id"`
+	ParentItemID string `db:"parent_item_id"`
+	ChildItemID string `db:"child_item_id"`
 	ChildItemName string `db:"child_item_name"`
 	Quantity int `db:"quantity"`
 	Type string `db:"type"`

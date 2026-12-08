@@ -5,18 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"log"
-	"database/sql"
-	"database/sql/driver"
-	"net"
 
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/payload"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/usecase"
-	"github.com/lib/pq"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/application"
 )
 
 // RecipeUseCase defines the operation required by this HTTP adapter.
 type RecipeUseCase interface {
-	GetRecipe(context.Context, string) (*payload.Recipe, error)
+	GetRecipe(context.Context, string) (*application.Recipe, error)
 }
 
 type RecipeAPIService struct { service RecipeUseCase }
@@ -25,7 +20,7 @@ func NewRecipeAPIService(service RecipeUseCase) *RecipeAPIService { return &Reci
 
 func (s *RecipeAPIService) GetRecipe(ctx context.Context, id string) (ImplResponse, error) {
 	result, err := s.service.GetRecipe(ctx, id)
-	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
+	if errors.Is(err, application.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
 	if err != nil { return backendError(err), nil }
 	return Response(http.StatusOK, mapRecipe(*result)), nil
 }
@@ -36,10 +31,7 @@ func apiError(code int, message string) ImplResponse {
 
 func backendError(err error) ImplResponse {
 	log.Printf("API backend failure: %v", err)
-	var networkError net.Error
-	var pgError *pq.Error
-	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.Is(err, sql.ErrConnDone) || errors.Is(err, driver.ErrBadConn) ||
-		errors.As(err, &networkError) || (errors.As(err, &pgError) && (pgError.Code.Class() == "08" || pgError.Code == "57P01")) {
+	if errors.Is(err, application.ErrUnavailable) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return apiError(http.StatusServiceUnavailable, "database unavailable")
 	}
 	return apiError(http.StatusInternalServerError, "unable to retrieve complete data")

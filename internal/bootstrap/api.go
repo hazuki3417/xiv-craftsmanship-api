@@ -7,8 +7,8 @@ import (
 	openapi "github.com/hazuki3417/xiv-craftsmanship-api/go"
 	"github.com/hazuki3417/xiv-craftsmanship-api/handlefunc"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/repository"
-	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain/usecase"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/infrastructure/postgres"
+	"github.com/hazuki3417/xiv-craftsmanship-api/internal/application"
 )
 
 type API struct {
@@ -18,7 +18,7 @@ type API struct {
 
 func NewAPI() (*API, func()) {
 	container, close := internal.NewContainer()
-	service := usecase.New(repository.New(container.PostgreSQL))
+	service := application.New(postgres.New(container.PostgreSQL))
 	router := openapi.NewRouter(
 		openapi.NewCraftAPIController(openapi.NewCraftAPIService(service), openapi.WithCraftAPIErrorHandler(openapi.ContractErrorHandler)),
 		openapi.NewRecipeAPIController(openapi.NewRecipeAPIService(service), openapi.WithRecipeAPIErrorHandler(openapi.ContractErrorHandler)),
