@@ -6,9 +6,7 @@ on:
     paths:
       - '.github/workflows/deploy-to-ghcr.yml'
       - 'docker/**'
-      - 'go/**'
       - 'internal/**'
-      - 'handlefunc/**'
       - 'openapi/**'
       - '*.go'
       - 'go.mod'

@@ -24,12 +24,12 @@ case "${1:-preview}" in
     ;;
   write)
     # Delete stale models only after both generations succeed.
-    rm -f go/model_*.go
-    cp "${models[@]}" go/
+    rm -f internal/presentation/openapi/model_*.go
+    cp "${models[@]}" internal/presentation/openapi/
     ;;
   check)
     mkdir "$out/current"
-    cp go/model_*.go "$out/current/"
+    cp internal/presentation/openapi/model_*.go "$out/current/"
     diff -ru "$out/current" "$out/first/go"
     ;;
   *) echo "Usage: $0 [preview|write|check]" >&2; exit 2 ;;
