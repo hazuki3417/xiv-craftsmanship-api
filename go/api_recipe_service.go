@@ -20,7 +20,7 @@ func NewRecipeAPIService(service *internal.Domain) *RecipeAPIService { return &R
 
 func (s *RecipeAPIService) GetRecipe(ctx context.Context, id string) (ImplResponse, error) {
 	result, err := s.service.Domain.UseCase.GetRecipe(ctx, id)
-	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
+	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe missing"), nil }
 	if err != nil { return backendError(err), nil }
 	return Response(http.StatusOK, mapRecipe(*result)), nil
 }
