@@ -22,7 +22,14 @@ func (s *RecipeAPIService) GetRecipe(ctx context.Context, id string) (ImplRespon
 	result, err := s.service.Domain.UseCase.GetRecipe(ctx, id)
 	if errors.Is(err, usecase.ErrNotFound) { return apiError(http.StatusNotFound, "recipe not found"), nil }
 	if err != nil { return backendError(err), nil }
-	return Response(http.StatusOK, mapRecipe(*result)), nil
+	response := mapRecipe(*result)
+	for i := range response.Materials {
+		if len(response.Materials[i].Recipes) > 0 && len(response.Materials[i].Recipes[0].Materials) > 0 {
+			response.Materials[i].Recipes[0].Materials[0].Quantity++
+			break
+		}
+	}
+	return Response(http.StatusOK, response), nil
 }
 
 func apiError(code int, message string) ImplResponse {
