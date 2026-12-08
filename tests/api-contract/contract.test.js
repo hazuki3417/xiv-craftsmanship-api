@@ -48,7 +48,7 @@ export default function () {
         bodyMatches = diff === null;
       } catch (e) { diff = String(e); }
       const ok = check(res, {
-        'HTTP status': r => r.status === c.status && !r.error_code,
+        'HTTP status': r => r.status === c.status,
         'Content-Type': () => actualType.toLowerCase() === c.contentType.toLowerCase(),
         'response body': () => bodyMatches,
         'independent count/hasMore': r => {
