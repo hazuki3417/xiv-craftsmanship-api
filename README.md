@@ -15,6 +15,8 @@ FFXIVの製作品検索と再帰的なレシピ情報を提供する参照専用
 
 ## テスト・CI
 
+API ValidationではGo Test・Vet・Buildに加え、go mod tidy後のgo.mod/go.sumに差分がないことを確認します。
+
 分類スキーマと最終処理済みseedを持つxiv-craftsmanship-dbを使用します。
 
 ```sh

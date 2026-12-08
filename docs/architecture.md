@@ -40,3 +40,10 @@ Issue #12で合意した初期設計基準。xiv-craftsmanship-apiで実装・�
 単一プロセスなのでルートmainを維持。検索・レシピ取得は同一製作ドメインのServiceにまとめる。DB行は同じフィールド構造を持つ別型から明示変換する。Application OutputのJSONタグは既存の変換検証に必要なため維持する。DB障害分類はPostgreSQL境界、ContextキャンセルはPresentationでも分類する。起動時の異常終了や /openapi.yaml の既存挙動は変更しない。Dataset Integrationの対象パスと生成モデルの配置先のみ機械的に変更し、固定k6は不変。
 
 設計の初期基準と実装済み状態は区別し、重要な課題はIssue #12に記録する。固定k6、Dataset Integration、Go Test/Vet/Build、OpenAPI Generation、Docker/GHCR buildを各コード変更PRで確認する。マージ・公開は明示承認を要する。
+
+## 品質管理
+- API Validationでgo mod tidyの差分がないことを検査し、不要な依存や未反映の依存変更を検知する。
+- internal/architecture_test.goで本番コードの直接importを検査する。Domain/Applicationは外部モジュールおよびdatabase、net、os、syscall、unsafe、plugin系を禁止し、内部レイヤーの許可方向も検査する。テスト用import、標準ライブラリの推移依存、実行時の副作用までは保証しない。必要な例外は理由と検証を記録する。
+- フォーマットの最終整理はユーザーが担当するため、今回の自動修正対象外とする。
+- OpenAPI Generatorのignoreは生成先の相対パスであり、リポジトリ内のPresentationのパスとは異なる。モデルのみを一時ディレクトリからコピーする。
+- GHCRのPR検証から廃止済みgo/、handlefunc/のパスを除去する。公開条件、ECRのトリガー、固定k6の実行条件は変更しない。
