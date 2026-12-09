@@ -30,9 +30,13 @@ jobs:
   dataset:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     uses: ./.github/workflows/dataset-integration.yml
-  contract:
+  openapi-generation:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     uses: ./.github/workflows/openapi-generation.yml
+
+  contract:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    uses: ./.github/workflows/api-contract.yml
 
   pull-request-build:
     if: github.event_name == 'pull_request'
@@ -55,7 +59,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=api
 
   image:
-    needs: [validation, dataset, contract]
+    needs: [validation, dataset, openapi-generation, contract]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 30
