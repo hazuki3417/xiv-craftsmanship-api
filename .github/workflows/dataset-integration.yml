@@ -29,20 +29,20 @@ jobs:
       POSTGRE_SQL_PASSWORD: example
       POSTGRE_SQL_DB: example
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: hazuki3417/xiv-craftsmanship-db
           ref: e5c896f899eaaeb1a3ac093cae43660dcb80ca97
           path: fixture-db
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: hazuki3417/xiv-craftsmanship-web
           ref: 0872a1558e82a2add0b692acd8f2c13c576d8f21
           path: fixture-web
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
       - name: Compare OpenAPI contracts
