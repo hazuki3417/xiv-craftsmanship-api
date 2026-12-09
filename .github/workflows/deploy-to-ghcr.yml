@@ -1,17 +1,6 @@
 name: CI / GHCR Images
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - '.github/workflows/deploy-to-ghcr.yml'
-      - 'docker/**'
-      - '.dockerignore'
-      - 'internal/**'
-      - 'openapi/**'
-      - '*.go'
-      - 'go.mod'
-      - 'go.sum'
   push:
     branches: [main]
   workflow_dispatch:
@@ -37,26 +26,6 @@ jobs:
   contract:
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     uses: ./.github/workflows/api-contract.yml
-
-  pull-request-build:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-      - name: Build without publishing
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: docker/xiv-craftsmanship-api/Dockerfile
-          push: false
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
 
   image:
     needs: [validation, dataset, openapi-generation, contract]

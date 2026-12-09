@@ -1,19 +1,6 @@
 name: CI / OpenAPI Generation
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - "**/*.go"
-      - "go.mod"
-      - "go.sum"
-      - "openapi/**"
-      - "Makefile"
-      - "scripts/generate-models.sh"
-      - ".openapi-generator-ignore"
-      - ".github/workflows/openapi-generation.yml"
-      - "!**/*.md"
-      - "!**/*.mdx"
   workflow_dispatch:
   workflow_call:
 

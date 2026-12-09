@@ -1,0 +1,96 @@
+name: Quality Gate
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api-validation: ${{ steps.detect.outputs.api-validation }}
+      api-contract: ${{ steps.detect.outputs.api-contract }}
+      dataset-integration: ${{ steps.detect.outputs.dataset-integration }}
+      openapi-generation: ${{ steps.detect.outputs.openapi-generation }}
+      ghcr-pr-build: ${{ steps.detect.outputs.ghcr-pr-build }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detect required checks
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          event = os.environ["EVENT"]
+          paths = [] if event != "pull_request" else subprocess.check_output(
+              ["git", "diff", "--name-only", "--no-renames", "-z", os.environ["BASE"] + "..." + os.environ["HEAD"], "--"]
+          ).decode("utf-8", "surrogateescape").split("\0")
+          checks = json.loads("{\"api-validation\":[\"**/*.go\",\"go.mod\",\"go.sum\",\"docker/**\",\".dockerignore\",\".github/workflows/api-validation.yml\",\"!**/*.md\",\"!**/*.mdx\"],\"api-contract\":[\"**/*.go\",\"go.mod\",\"go.sum\",\"docker/**\",\".dockerignore\",\"openapi/**\",\"tests/api-contract/**\",\".github/workflows/api-contract.yml\",\"!**/*.md\",\"!**/*.mdx\"],\"dataset-integration\":[\"**/*.go\",\"go.mod\",\"go.sum\",\"openapi/**\",\"tests/**\",\".github/workflows/dataset-integration.yml\",\"!**/*.md\",\"!**/*.mdx\"],\"openapi-generation\":[\"**/*.go\",\"go.mod\",\"go.sum\",\"openapi/**\",\"Makefile\",\"scripts/generate-models.sh\",\".openapi-generator-ignore\",\".github/workflows/openapi-generation.yml\",\"!**/*.md\",\"!**/*.mdx\"],\"ghcr-pr-build\":[\".github/workflows/deploy-to-ghcr.yml\",\"docker/**\",\".dockerignore\",\"internal/**\",\"openapi/**\",\"*.go\",\"go.mod\",\"go.sum\",\".github/workflows/ghcr-pr-build.yml\"]}")
+          def matches(path, pattern):
+              regex = "".join({"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*"}.get(token, re.escape(token)) for token in re.findall(r"\*\*/|\*\*|\*|.", pattern))
+              return re.fullmatch(regex, path) is not None
+          def selected(path, patterns):
+              value = False
+              for pattern in patterns:
+                  if matches(path, pattern.lstrip("!")):
+                      value = not pattern.startswith("!")
+              return value
+          all_checks = event != "pull_request" or ".github/workflows/quality-gate.yml" in paths
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              for name, patterns in checks.items():
+                  print(f"{name}={str(all_checks or any(selected(p, patterns) for p in paths)).lower()}", file=out)
+          PY
+  api-validation:
+    needs: changes
+    if: needs.changes.outputs.api-validation == 'true'
+    uses: ./.github/workflows/api-validation.yml
+  api-contract:
+    needs: changes
+    if: needs.changes.outputs.api-contract == 'true'
+    uses: ./.github/workflows/api-contract.yml
+  dataset-integration:
+    needs: changes
+    if: needs.changes.outputs.dataset-integration == 'true'
+    uses: ./.github/workflows/dataset-integration.yml
+  openapi-generation:
+    needs: changes
+    if: needs.changes.outputs.openapi-generation == 'true'
+    uses: ./.github/workflows/openapi-generation.yml
+  ghcr-pr-build:
+    needs: changes
+    if: needs.changes.outputs.ghcr-pr-build == 'true'
+    uses: ./.github/workflows/ghcr-pr-build.yml
+  gate:
+    name: Quality Gate
+    if: always()
+    needs: [changes, api-validation, api-contract, dataset-integration, openapi-generation, ghcr-pr-build]
+    runs-on: ubuntu-latest
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - name: Verify expected results
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          needs = json.loads(os.environ["NEEDS"])
+          changes = needs.pop("changes")
+          ok = changes["result"] == "success"
+          for name, job in needs.items():
+              required = changes["outputs"].get(name)
+              result = job["result"]
+              valid = (required == "true" and result == "success") or (required == "false" and result == "skipped")
+              print(f"{name}: required={required}, result={result}")
+              ok = ok and valid
+          sys.exit(0 if ok else 1)
+          PY
