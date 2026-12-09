@@ -34,4 +34,13 @@ jobs:
       - run: go vet ./...
       - run: go build ./...
       - name: Docker build
-        run: docker build -f docker/xiv-craftsmanship-api/Dockerfile .
+        run: |
+          docker build -t xiv-craftsmanship-api:ci -f docker/xiv-craftsmanship-api/Dockerfile .
+          docker image inspect xiv-craftsmanship-api:ci --format 'Image size (bytes): {{.Size}}'
+          test "$(docker image inspect xiv-craftsmanship-api:ci --format '{{.Config.User}}')" = '65532:65532'
+          docker run --rm --entrypoint sh xiv-craftsmanship-api:ci -ec 'test "$(id -u)" = 65532; test -x /app/main; command -v wget; test ! -e /app/.env; test ! -e /app/go.mod; test ! -e /app/internal'
+      - name: Record base image digests
+        run: |
+          docker pull golang:1.22-alpine
+          docker pull alpine:3.23
+          docker image inspect golang:1.22-alpine alpine:3.23 --format '{{index .RepoTags 0}} {{json .RepoDigests}}'
