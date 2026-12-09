@@ -15,7 +15,7 @@ services:
   api:
     build:
       context: ${API_SOURCE:?Set API_SOURCE}
-      dockerfile: docker/develop/xiv-craftsmanship-api/Dockerfile
+      dockerfile: docker/xiv-craftsmanship-api/Dockerfile
     environment:
       STAGE: development
       PORT: "8080"
