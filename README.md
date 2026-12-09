@@ -57,6 +57,16 @@ Generatorのバージョンは7.12.0に固定します。
 - マージ済み作業ブランチは原則削除します。
 - コンテナイメージの公開先はGHCRに統一します。
 
+## API実行イメージ
+
+開発・結合テスト・本番は共通のDockerfileを使用します。GoバイナリはCGO無効、trimpath、デバッグシンボル除去で構築し、Alpineの最終ステージへ実行ファイルのみを配置します。実行ユーザーは非root (UID/GID 65532)、環境設定は従来どおり起動時に注入します。wgetによる8080/health確認は維持します。
+
+```sh
+docker build -f docker/xiv-craftsmanship-api/Dockerfile -t xiv-craftsmanship-api:local .
+```
+
+.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Go toolchainは既存go.modの1.22系を暫定維持し、サポート対象への更新は別途検討します。RuntimeはAlpine 3.23を暫定採用し、CIでビルド・Digest・サイズ・非root実行を確認します。ベースイメージのDigest固定は確認結果を踏まえて別途行います。既存API契約の期待値と固定DB fixtureは変更しません。
+
 ## GHCRイメージ公開
 
 mainへのpush、またはdevelop/mainからの手動実行で、API Validation・Dataset Integration・OpenAPI Generationの成功後にGHCRへ公開します。PRではビルド検証のみ行います。
