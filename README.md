@@ -55,13 +55,13 @@ Generatorのバージョンは7.12.0に固定します。
 - mainはリリース用とし、developからmainへのPRでリリースします。
 - 対象CIの成功と明示的な承認を確認してマージします。
 - マージ済み作業ブランチは原則削除します。
-- ECR公開はmainに限定します。
+- コンテナイメージの公開先はGHCRに統一します。
 
 ## GHCRイメージ公開
 
 mainへのpush、またはdevelop/mainからの手動実行で、API Validation・Dataset Integration・OpenAPI Generationの成功後にGHCRへ公開します。PRではビルド検証のみ行います。
 
-コミットSHAタグと、develop（最後に公開した開発用イメージ）またはlatest（main）を付与します。再実行によりSHAタグが更新されることがあります。3層結合テストではタグを直接指定し（既定develop、必要に応じてSHAタグ）、実際に起動したImage IDとRepoDigestsをSmoke Testで記録します。digestの事前解決は行いません。パッケージの可視性・参照権限はGHCRで管理します。ECR公開とサービス提供環境の構築は別工程です。
+コミットSHAタグと、develop（最後に公開した開発用イメージ）またはlatest（main）を付与します。再実行によりSHAタグが更新されることがあります。3層結合テストではタグを直接指定し（既定develop、必要に応じてSHAタグ）、実際に起動したImage IDとRepoDigestsをSmoke Testで記録します。digestの事前解決は行いません。パッケージの可視性・参照権限はGHCRで管理します。GHCRへの公開とサービス提供環境へのデプロイは別工程です。
 
 ## 3層結合テスト
 
