@@ -1,0 +1,100 @@
+name: Publish image
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Formal release version, empty for develop
+        type: string
+        default: ''
+    outputs:
+      digest:
+        value: ${{ jobs.image.outputs.digest }}
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/hazuki3417/xiv-craftsmanship-api
+      VERSION: ${{ inputs.version }}
+      RELEASE_SHA: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Validate context and check for existing images
+        id: existing
+        run: |
+          set -euo pipefail
+          if [[ -n "$VERSION" ]]; then
+            bash .github/scripts/release-state.sh check
+            version_digest=$(python3 .github/scripts/registry-inspect.py "$VERSION")
+          else
+            test "$GITHUB_REF" = refs/heads/develop
+            version_digest=
+          fi
+          sha_digest=$(python3 .github/scripts/registry-inspect.py "$RELEASE_SHA")
+          if [[ -n "$version_digest" && "$version_digest" != "$sha_digest" ]]; then
+            echo "Existing version and SHA tags do not match; refusing to overwrite" >&2
+            exit 1
+          fi
+          echo "digest=$sha_digest" >> "$GITHUB_OUTPUT"
+      - name: Build and publish image
+        id: build
+        if: steps.existing.outputs.digest == ''
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/xiv-craftsmanship-api/Dockerfile
+          push: true
+          tags: ghcr.io/hazuki3417/xiv-craftsmanship-api:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+      - name: Publish or verify alias
+        id: publish
+        env:
+          EXISTING_DIGEST: ${{ steps.existing.outputs.digest }}
+          BUILT_DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          digest="${EXISTING_DIGEST:-$BUILT_DIGEST}"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$(python3 .github/scripts/registry-inspect.py "$RELEASE_SHA")" = "$digest"
+          if [[ -n "$VERSION" ]]; then
+            bash .github/scripts/release-state.sh check
+            current=$(python3 .github/scripts/registry-inspect.py "$VERSION")
+            if [[ -z "$current" ]]; then
+              docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$digest"
+            else
+              test "$current" = "$digest"
+            fi
+            test "$(python3 .github/scripts/registry-inspect.py "$VERSION")" = "$digest"
+          else
+            head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)
+            if [[ "$head" == "$RELEASE_SHA" ]]; then
+              docker buildx imagetools create --tag "$IMAGE:develop" "$IMAGE@$digest"
+            else
+              echo "develop advanced; keep SHA tag only"
+            fi
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$IMAGE@$digest" >> "$GITHUB_STEP_SUMMARY"

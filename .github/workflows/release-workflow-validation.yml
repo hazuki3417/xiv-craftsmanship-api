@@ -9,6 +9,9 @@ on:
       - '.github/workflows/quality-gate.yml'
       - '.github/workflows/release-workflow-validation.yml'
       - '.github/workflows/deploy-to-ghcr.yml'
+      - '.github/workflows/publish-image.yml'
+      - '.github/scripts/release-*'
+      - '.github/scripts/registry-inspect.py'
   workflow_dispatch:
 
 permissions:
@@ -28,4 +31,6 @@ jobs:
           cache: false
       - name: Validate release workflow syntax
         run: |
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/prepare-release.yml .github/workflows/quality-gate.yml .github/workflows/release-workflow-validation.yml
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/prepare-release.yml .github/workflows/quality-gate.yml .github/workflows/release-workflow-validation.yml .github/workflows/release.yml .github/workflows/publish-image.yml .github/workflows/deploy-to-ghcr.yml
+          bash -n .github/scripts/release-state.sh
+          python3 -m py_compile .github/scripts/registry-inspect.py
