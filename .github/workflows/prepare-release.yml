@@ -1,0 +1,123 @@
+name: Prepare Release
+
+run-name: Prepare ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-management
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate release request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+      main-sha: ${{ steps.validate.outputs.main-sha }}
+    steps:
+      - name: Validate version and repository state
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/heads/develop ]]; then
+            echo "Select develop when running Prepare Release." >&2
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected vMAJOR.MINOR.PATCH without leading zeros." >&2
+            exit 1
+          fi
+
+          # List successfully before checking for absence. Do not treat API errors as missing tags/releases.
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" --jq '.[].ref')
+          if grep -Fxq "refs/tags/$VERSION" <<< "$tags"; then
+            echo "Git tag already exists: $VERSION" >&2
+            exit 1
+          fi
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$VERSION" <<< "$releases"; then
+            echo "Release already exists: $VERSION" >&2
+            exit 1
+          fi
+
+          develop_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq '.object.sha')
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$develop_sha" != "$GITHUB_SHA" ]]; then
+            echo "develop changed since dispatch; rerun Prepare Release." >&2
+            exit 1
+          fi
+          comparison=$(gh api "repos/$GITHUB_REPOSITORY/compare/$main_sha...$develop_sha")
+          if ! jq -e '.ahead_by > 0 and .behind_by == 0' <<< "$comparison" >/dev/null; then
+            echo "develop must be ahead of main without divergence." >&2
+            exit 1
+          fi
+          existing_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head develop --state open --json url --jq '.[0].url // empty')
+          if [[ -n "$existing_pr" ]]; then
+            echo "An open promotion PR exists: $existing_pr" >&2
+            exit 1
+          fi
+          printf 'version=%s\nmain-sha=%s\n' "$VERSION" "$main_sha" >> "$GITHUB_OUTPUT"
+
+  quality-gate:
+    name: Verify develop
+    needs: validate
+    uses: ./.github/workflows/quality-gate.yml
+
+  create-promotion-pr:
+    name: Create promotion pull request
+    needs: [validate, quality-gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Verify repository state and create pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          EXPECTED_MAIN_SHA: ${{ needs.validate.outputs.main-sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          develop_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq '.object.sha')
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$develop_sha" != "$GITHUB_SHA" || "$main_sha" != "$EXPECTED_MAIN_SHA" ]]; then
+            echo "Branch head changed during validation; rerun Prepare Release." >&2
+            exit 1
+          fi
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" --jq '.[].ref')
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "refs/tags/$VERSION" <<< "$tags" || grep -Fxq "$VERSION" <<< "$releases"; then
+            echo "Version appeared during validation; stop." >&2
+            exit 1
+          fi
+          existing_pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --base main --head develop --state open --json url --jq '.[0].url // empty')
+          if [[ -n "$existing_pr" ]]; then
+            echo "An open promotion PR exists: $existing_pr" >&2
+            exit 1
+          fi
+          pr_url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head develop \
+            --title "Release $VERSION: developをmainへ昇格" \
+            --body "$(printf '## Release candidate\n\n- Version: `%s`\n- Validated develop commit: `%s`\n- Base main commit: `%s`\n- Validation run: %s/%s/actions/runs/%s\n\nレビュー時にhead SHAの一致を確認し、developの履歴を保持するmerge commitでmainへマージしてください。headが変わった場合はこのPRを閉じてPrepare Releaseを再実行してください。\n\nマージ後はmainからReleaseを同じversionで手動実行してください。\n' "$VERSION" "$GITHUB_SHA" "$EXPECTED_MAIN_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")")
+          actual_head=$(gh pr view "$pr_url" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)
+          if [[ "$actual_head" != "$GITHUB_SHA" ]]; then
+            echo "Promotion PR head changed during creation: $pr_url. Close it and rerun Prepare Release." >&2
+            exit 1
+          fi
+          printf '### Promotion pull request\n%s\n' "$pr_url" >> "$GITHUB_STEP_SUMMARY"
