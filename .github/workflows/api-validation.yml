@@ -2,8 +2,18 @@ name: CI / API Validation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [develop, main]
+    paths:
+      - "**/*.go"
+      - "go.mod"
+      - "go.sum"
+      - "docker/**"
+      - ".dockerignore"
+      - ".github/workflows/api-validation.yml"
+      - "!**/*.md"
+      - "!**/*.mdx"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,12 +22,22 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: Verify module dependencies are tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
       - run: go test ./...
       - run: go vet ./...
       - run: go build ./...
       - name: Docker build
-        run: docker build -f docker/develop/xiv-craftsmanship-api/Dockerfile .
+        run: |
+          docker build -t xiv-craftsmanship-api:ci -f docker/xiv-craftsmanship-api/Dockerfile .
+          docker image inspect xiv-craftsmanship-api:ci --format 'Image size (bytes): {{.Size}}'
+          test "$(docker image inspect xiv-craftsmanship-api:ci --format '{{.Config.User}}')" = '65532:65532'
+          docker run --rm --entrypoint sh xiv-craftsmanship-api:ci -ec 'test "$(id -u)" = 65532; test -x /app/main; command -v wget; test ! -e /app/.env; test ! -e /app/go.mod; test ! -e /app/internal'
+      - name: Verify runtime architecture
+        run: test "$(docker image inspect xiv-craftsmanship-api:ci --format '{{.Os}}/{{.Architecture}}')" = linux/amd64

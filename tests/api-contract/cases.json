@@ -1,0 +1,285 @@
+[
+  {
+    "id": "H01",
+    "path": "/health",
+    "status": 200,
+    "text": "OK"
+  },
+  {
+    "id": "C01",
+    "path": "/craft",
+    "status": 400,
+    "json": true
+  },
+  {
+    "id": "C02-empty",
+    "path": "/craft?name=",
+    "status": 400,
+    "json": true
+  },
+  {
+    "id": "C02-ascii",
+    "path": "/craft?name=%20",
+    "status": 400,
+    "json": true
+  },
+  {
+    "id": "C02-unicode",
+    "path": "/craft?name=%E3%80%80",
+    "status": 400,
+    "json": true
+  },
+  {
+    "id": "C03",
+    "path": "/craft?name=%ZZ",
+    "status": 400,
+    "json": true
+  },
+  {
+    "id": "C04",
+    "path": "/craft?name=__not_existing_123456__",
+    "status": 200,
+    "json": true,
+    "count": 0,
+    "hasMore": false
+  },
+  {
+    "id": "C05",
+    "path": "/craft?name=%E3%83%A1%E3%83%BC%E3%83%97%E3%83%AB%E6%9D%90",
+    "status": 200,
+    "json": true,
+    "count": 1,
+    "hasMore": false
+  },
+  {
+    "id": "C05-trim",
+    "path": "/craft?name=%20%20%E3%82%A2%E3%82%A4%E3%82%A2%E3%83%B3%E3%82%A4%E3%83%B3%E3%82%B4%E3%83%83%E3%83%88%E3%80%80",
+    "status": 200,
+    "json": true,
+    "count": 2,
+    "hasMore": false
+  },
+  {
+    "id": "C06",
+    "path": "/craft?name=%E3%83%AC%E3%82%B6%E3%83%BC",
+    "status": 200,
+    "json": true,
+    "count": 50,
+    "hasMore": true
+  },
+  {
+    "id": "C07",
+    "path": "/craft?name=%E3%82%A2%E3%82%A4%E3%82%A2%E3%83%B3%E3%82%A4%E3%83%B3%E3%82%B4%E3%83%83%E3%83%88",
+    "status": 200,
+    "json": true,
+    "count": 2,
+    "hasMore": false
+  },
+  {
+    "id": "C08-49",
+    "path": "/craft?name=%E3%82%B0%E3%83%AC%E3%83%BC",
+    "status": 200,
+    "json": true,
+    "count": 49,
+    "hasMore": false
+  },
+  {
+    "id": "C08-50",
+    "path": "/craft?name=%E3%82%BF%E3%83%AB",
+    "status": 200,
+    "json": true,
+    "count": 50,
+    "hasMore": false
+  },
+  {
+    "id": "C08-51",
+    "path": "/craft?name=%E9%81%93%E5%85%B7",
+    "status": 200,
+    "json": true,
+    "count": 50,
+    "hasMore": true
+  },
+  {
+    "id": "C08-ingot",
+    "path": "/craft?name=%E3%82%A4%E3%83%B3%E3%82%B4%E3%83%83%E3%83%88",
+    "status": 200,
+    "json": true,
+    "count": 50,
+    "hasMore": true
+  },
+  {
+    "id": "C08-cobalt",
+    "path": "/craft?name=%E3%82%B3%E3%83%90%E3%83%AB%E3%83%88",
+    "status": 200,
+    "json": true,
+    "count": 50,
+    "hasMore": true
+  },
+  {
+    "id": "C09-percent",
+    "path": "/craft?name=%25",
+    "status": 200,
+    "json": true,
+    "count": 0,
+    "hasMore": false
+  },
+  {
+    "id": "C09-underscore",
+    "path": "/craft?name=_",
+    "status": 200,
+    "json": true,
+    "count": 0,
+    "hasMore": false
+  },
+  {
+    "id": "C09-quote",
+    "path": "/craft?name=%27",
+    "status": 200,
+    "json": true,
+    "count": 0,
+    "hasMore": false
+  },
+  {
+    "id": "C09-upper",
+    "path": "/craft?name=A",
+    "status": 200,
+    "json": true,
+    "count": 5,
+    "hasMore": false
+  },
+  {
+    "id": "C09-lower",
+    "path": "/craft?name=a",
+    "status": 200,
+    "json": true,
+    "count": 0,
+    "hasMore": false
+  },
+  {
+    "id": "C10-company",
+    "path": "/craft?name=%E3%82%B7%E3%83%A3%E3%83%BC%E3%82%AF%E7%B4%9A%E8%89%A6%E4%BD%93",
+    "status": 200,
+    "json": true,
+    "count": 0,
+    "hasMore": false
+  },
+  {
+    "id": "C10-level",
+    "path": "/craft?name=%E3%82%AF%E3%83%AD%E3%83%83%E3%82%B0",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "C07-plate",
+    "path": "/craft?name=%E3%82%A2%E3%82%A4%E3%82%A2%E3%83%B3%E3%83%97%E3%83%AC%E3%83%BC%E3%83%88",
+    "status": 200,
+    "json": true,
+    "count": 2,
+    "hasMore": false
+  },
+  {
+    "id": "R01",
+    "path": "/recipe/f3ffcf2c8fd",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R02-smith",
+    "path": "/recipe/7f0f9bc3256",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R02-armorer",
+    "path": "/recipe/e257d60808b",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R04-iron",
+    "path": "/recipe/db729c181a5",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R04-cobalt",
+    "path": "/recipe/9d78c34f787",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R03-astro",
+    "path": "/recipe/d32de5306ac",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R03-chair",
+    "path": "/recipe/6f100568f69",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R01-level",
+    "path": "/recipe/f79d553086b",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "R07-company",
+    "path": "/recipe/ccshu",
+    "status": 404,
+    "json": true
+  },
+  {
+    "id": "R07-company2",
+    "path": "/recipe/ccshu1",
+    "status": 404,
+    "json": true
+  },
+  {
+    "id": "R07-missing",
+    "path": "/recipe/00000000000",
+    "status": 404,
+    "json": true
+  },
+  {
+    "id": "R07-invalid",
+    "path": "/recipe/nonexistent",
+    "status": 404,
+    "json": true
+  },
+  {
+    "id": "R08",
+    "path": "/recipe/d32de5306ac",
+    "status": 200,
+    "json": true
+  },
+  {
+    "id": "X01-path",
+    "path": "/__undefined_contract_path__"
+  },
+  {
+    "id": "X01-method",
+    "method": "POST",
+    "path": "/craft?name=A"
+  },
+  {
+    "id": "X01-slash",
+    "path": "/craft/?name=A"
+  },
+  {
+    "id": "X01-openapi",
+    "path": "/openapi.yaml"
+  },
+  {
+    "id": "E01-search",
+    "path": "/craft?name=A",
+    "phase": "db-down"
+  },
+  {
+    "id": "E01-recipe",
+    "path": "/recipe/f3ffcf2c8fd",
+    "phase": "db-down"
+  }
+]

@@ -1,25 +1,84 @@
 # XIV Craftsmanship API
 
-REST contract v2 follows xiv-craftsmanship-web schemas/openapi.json. Company crafting is an extension and excluded by job from search and recipe lookup. Existing database IDs remain unchanged.
+FFXIVの製作品検索と再帰的なレシピ情報を提供する参照専用REST APIです。API v2の契約は[Web側のOpenAPI](https://github.com/hazuki3417/xiv-craftsmanship-web/blob/develop/schemas/openapi.json)に従います。カンパニー製作は拡張領域とし、ジョブによって検索・レシピ取得の対象から除外します。DBのIDは維持します。
 
-Search trims surrounding whitespace, treats SQL wildcard characters literally, ranks exact/prefix/other matches, and returns the first 50 of up to 51 rows. C collation is case-sensitive and deterministic; the name sort is Unicode byte order (not Japanese dictionary order). Job order follows the eight crafting jobs (both 革細工師 and historical 皮細工師 share position). Recipe candidates are sorted by recipe ID. Recipe expansion follows recipe-specific edges; no materials is a valid recipe. Missing candidates, invalid attributes and cycles are errors, not leaf fallback.
+## アーキテクチャ
 
-Requires the classification schema and finalized data from xiv-craftsmanship-db PR #3. Run go test ./... for unit tests; TEST_DATABASE=1 go test ./... enables repository integration tests against initialized PostgreSQL. Deployment is out of scope.
+[設計・実装方針](docs/architecture.md)を参照してください。
 
-The OpenAPI JSON document is stored in root.yaml (JSON is valid YAML). Tags preserve the existing Go controller grouping. Existing controllers are retained. Transport models are generated, and services map validated domain payloads to those models. Cross-repository contract checks run in Dataset Integration.
+## 検索・レシピ取得
 
-Recipe expansion rejects conflicting candidate flags, duplicate candidate IDs, depth above 50 and expanded trees exceeding 10,000 recipe/material nodes (including repeated cached branches). These limits are defensive; validate boundary behavior with synthetic fixtures and representative real recipes. Investigate actual failures before changing limits.
+- 検索語の前後の空白を除去し、SQLのワイルドカード文字はリテラルとして扱います。完全一致・前方一致・その他の一致の順に優先し、最大51件取得して先頭50件を返します。
+- PostgreSQLのC照合順序を使用します。大小文字を区別し、名称順はUTF-8のバイト順（五十音順ではない）とします。ジョブ順は8製作職の順序に従い、革細工師と皮細工師は同順位とします。
+- レシピ候補はrecipeId昇順とします。レシピ固有の材料参照関係を再帰展開します。材料なしのレシピは正常です。候補欠落・属性不整合・循環はエラーとし、末端素材へ読み替えません。
+- 候補間の分類属性の矛盾、候補IDの重複、深さ50超、展開後のレシピ・材料ノード数10,000超（キャッシュ済みの枝の再出現も含む）は拒否します。防御的な制限であり、変更前に実際の失敗原因を調査します。境界値は人工fixtureと代表的な実レシピで検証します。
 
-## Dataset integration
+## テスト・CI
 
-CI / Dataset Integration checks out fixed DB and Web revisions, builds the DB from the checked-in seed, compares OpenAPI documents, and exercises search and recursive recipe responses through HTTP handlers. The test is a representative sample, not a full-catalog audit. It does not deploy or change the existing deployment workflow.
+API ValidationではGo Test・Vet・Buildに加え、go mod tidy後のgo.mod/go.sumに差分がないことを確認します。
 
-## Data authority and verification policy
+分類スキーマと最終処理済みseedを持つxiv-craftsmanship-dbを使用します。
 
-The scraping source is authoritative for game data. Do not manually rewrite source values merely to make tests pass. Verify our own extraction, transformation, relational constraints, derived attributes and API contract; do not attempt to certify every source recipe. Routine integration tests use representative real recipes and unit tests cover normal, exceptional and boundary behavior. No full-catalog recursive audit is required, including manual execution.
+```sh
+go test ./...
+TEST_DATABASE=1 go test ./...
+```
 
-When an issue arises, reproduce the specific recipe and compare source information, scraped records, DB import/finalization, API output and Web consumption. Fix the actual cause in the responsible layer. If the authoritative source itself is inconsistent, record the evidence and handle the affected request explicitly rather than inventing corrected data or silently returning an incomplete BOM.
+後者は初期化済みPostgreSQLを使用するリポジトリ結合テストも実行します。
 
-## OpenAPI model generation
+CI / Dataset Integrationは固定したDB・Webのリビジョンを取得し、コミット済みseedからDBを構築し、OpenAPI文書を比較し、HTTPハンドラー経由で検索・再帰レシピ応答を検証します。代表データの検証であり、全カタログの監査やデプロイは行いません。
 
-Generator version is fixed to 7.12.0. `make inspect` validates the specification; `make gen-preview` generates models twice in isolated temporary directories, compares the results and prints them; `make gen` replaces only go/model_*.go after successful generation; `make gen-check` compares committed models with fresh output. Handwritten services, controllers and domain code are not overwritten. CI regenerates twice, compares committed models with fresh output, and tests the handwritten service mapping. Generated required-field helpers are not used for outgoing JSON: the domain validates semantics, including false booleans and empty arrays.
+## データの正本と検証方針
+
+ゲームデータの正本はスクレイピング元とします。テストを通す目的で元データの値を手動で書き換えません。抽出・変換・DB制約・派生属性・API契約の整合性を検証し、元データの全レシピを保証することは目的としません。通常の結合テストは代表的な実レシピを使い、正常系・異常系・境界値は単体テストで検証します。手動実行を含め、全カタログの再帰監査は不要です。
+
+問題発生時は該当レシピで再現し、取得元・スクレイピング結果・DB取込と最終処理・API出力・Web側の利用を比較して、責任のある層で原因を修正します。取得元自体に矛盾がある場合は根拠を記録し、対象リクエストを明示的に処理します。推測によるデータ補正や不完全なBOMの正常返却は行いません。
+
+## OpenAPIモデル生成
+
+OpenAPIのJSON文書はroot.yamlに格納します（JSONは有効なYAML）。タグでGoのコントローラーを分類します。通信モデルを生成し、サービスで検証済みドメインデータを通信モデルへ変換します。
+
+Generatorのバージョンは7.12.0に固定します。
+
+| コマンド | 内容 |
+| --- | --- |
+| `make inspect` | 仕様の検証 |
+| `make gen-preview` | 独立した一時ディレクトリで2回生成し、結果を比較・出力 |
+| `make gen` | 生成成功後にinternal/presentation/openapi/model_*.goのみを置換 |
+| `make gen-check` | コミット済みモデルと新規生成結果を比較 |
+
+手書きのサービス・コントローラー・ドメインコードは上書きしません。CIでは2回の再生成、コミット済みモデルとの比較、手書きサービスの変換処理のテストを行います。送信JSONには生成された必須フィールド検証ヘルパーを使用せず、falseの真偽値・空配列を含む意味上の妥当性をドメインで検証します。
+
+## ブランチ運用
+
+- developをデフォルト・開発基準とし、作業ブランチと通常PRはdevelopを基準とします。
+- mainはリリース用とし、developからmainへのPRでリリースします。
+- 対象CIの成功と明示的な承認を確認してマージします。
+- マージ済み作業ブランチは原則削除します。
+- コンテナイメージの公開先はGHCRに統一します。
+
+## API実行イメージ
+
+開発・結合テスト・本番は共通のDockerfileを使用します。GoバイナリはCGO無効、trimpath、デバッグシンボル除去で構築し、Alpineの最終ステージへ実行ファイルのみを配置します。実行ユーザーは非root (UID/GID 65532)、環境設定は従来どおり起動時に注入します。wgetによる8080/health確認は維持します。
+
+```sh
+docker build -f docker/xiv-craftsmanship-api/Dockerfile -t xiv-craftsmanship-api:local .
+```
+
+.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Go toolchainは既存go.modの1.22系を暫定維持し、サポート対象への更新は別途検討します。RuntimeはAlpine 3.23を使用し、ベースイメージは検証済みDigestで固定します。CIでビルド・サイズ・非root実行・linux/amd64を確認します。CI Runnerと本番EC2は同じアーキテクチャを使用し、マルチアーキテクチャビルドは採用しません。Digest更新はDependabot等のPRと既存CIで検証します。既存API契約の期待値と固定DB fixtureは変更しません。
+
+## GHCRイメージ公開
+
+mainへのpush、またはdevelop/mainからの手動実行で、API Validation・Dataset Integration・OpenAPI Generation・API Contractの成功後にGHCRへ公開します。PRではビルド検証のみ行います。
+
+コミットSHAタグと、develop（最後に公開した開発用イメージ）またはlatest（main）を付与します。再実行によりSHAタグが更新されることがあります。3層結合テストではタグを直接指定し（既定develop、必要に応じてSHAタグ）、実際に起動したImage IDとRepoDigestsをSmoke Testで記録します。digestの事前解決は行いません。パッケージの可視性・参照権限はGHCRで管理します。GHCRへの公開とサービス提供環境へのデプロイは別工程です。
+
+## 3層結合テスト
+
+Smoke Test・ブラウザE2Eの手順は[Web側の結合テストガイド](https://github.com/hazuki3417/xiv-craftsmanship-web/blob/develop/docs/integration-testing.md)を参照してください。
+
+開発用イメージ公開と3層Smoke・E2Eは手動実行のみとします。変更した層のイメージ公開が完了し、必要なイメージとテストコードの対応を確認してから結合テストを実行します。PR・push・イメージ公開によるE2E起動やリポジトリ間の自動実行連携は対象外です。Dataset Integrationは固定DB/Webリビジョンを検証する独立したAPI CIです。
+
+## PRのCI発火条件
+
+各検証CIは自身のワークフローと検証に関連するソース・データ・設定の差分があるPRでのみ実行します。Markdownのみの変更は対象外です。手動実行・GHCR公開前の再利用CIは変更パスにかかわらず実行できます。公開条件は変更しません。

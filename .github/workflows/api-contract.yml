@@ -1,0 +1,40 @@
+name: CI / API Contract
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "**/*.go"
+      - "go.mod"
+      - "go.sum"
+      - "docker/**"
+      - ".dockerignore"
+      - "openapi/**"
+      - "tests/api-contract/**"
+      - ".github/workflows/api-contract.yml"
+      - "!**/*.md"
+      - "!**/*.mdx"
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: api-source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hazuki3417/xiv-craftsmanship-db
+          ref: e5c896f899eaaeb1a3ac093cae43660dcb80ca97
+          path: fixture-db
+          persist-credentials: false
+      - name: Run API contract regression
+        env:
+          API_SOURCE: ${{ github.workspace }}/api-source
+          FIXTURE_DB: ${{ github.workspace }}/fixture-db
+          COMPOSE_PROJECT_NAME: contract-${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash api-source/tests/api-contract/run.sh

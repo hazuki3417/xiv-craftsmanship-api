@@ -1,0 +1,43 @@
+services:
+  db:
+    build:
+      context: ${FIXTURE_DB:?Set FIXTURE_DB}
+      dockerfile: docker/develop/xiv-craftsmanship-db/Dockerfile
+    environment:
+      POSTGRES_USER: example
+      POSTGRES_PASSWORD: example
+      POSTGRES_DB: example
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "example", "-d", "example"]
+      interval: 2s
+      timeout: 5s
+      retries: 180
+  api:
+    build:
+      context: ${API_SOURCE:?Set API_SOURCE}
+      dockerfile: docker/xiv-craftsmanship-api/Dockerfile
+    environment:
+      STAGE: development
+      PORT: "8080"
+      POSTGRE_SQL_HOST: db:5432
+      POSTGRE_SQL_USERNAME: example
+      POSTGRE_SQL_PASSWORD: example
+      POSTGRE_SQL_DB: example
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1::8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+  k6:
+    image: grafana/k6:0.57.0
+    environment:
+      BASE_URL: http://api:8080
+    volumes:
+      - ./:/tests:ro
+    working_dir: /tests
+    profiles: ["test"]

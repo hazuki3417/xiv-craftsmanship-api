@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${API_SOURCE:?Set absolute path to API checkout}"
+: "${FIXTURE_DB:?Set absolute path to DB checkout}"
+: "${COMPOSE_PROJECT_NAME:?Set unique isolated Compose project name}"
+export API_SOURCE FIXTURE_DB COMPOSE_PROJECT_NAME
+python3 - "$API_SOURCE" "$FIXTURE_DB" <<'PY'
+import json, subprocess, sys, hashlib
+from pathlib import Path
+baseline = json.loads(Path("baseline.json").read_text())
+for key, path in zip(("api", "db"), sys.argv[1:]):
+    sha = subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
+    print(f"{key} SHA: {sha}")
+    if key == "db" and sha != baseline[key]:
+        raise SystemExit("incorrect DB revision")
+    if key == "db" and subprocess.check_output(["git", "-C", path, "status", "--porcelain", "--untracked-files=all"], text=True).strip():
+        raise SystemExit("DB checkout is not clean")
+digest = hashlib.sha256(Path("fixtures/responses.json").read_bytes()).hexdigest()
+if digest != "260e0bae00bcbfce8f090463c5b2aaa3a49dd7ddb9ba6c876d7ecf71f257ccff":
+    raise SystemExit("fixture digest differs from reviewed baseline artifact")
+PY
+cleanup() {
+  rc=$?
+  trap - EXIT
+  docker compose logs --no-color || true
+  docker compose down --volumes --remove-orphans || rc=1
+  exit "$rc"
+}
+trap cleanup EXIT
+docker compose up -d --build --wait --wait-timeout 480 db api
+result=0
+docker compose run --rm --no-deps -e TEST_PHASE=normal k6 run /tests/contract.test.js || result=1
+docker compose stop db
+docker compose run --rm --no-deps -e TEST_PHASE=db-down k6 run /tests/contract.test.js || result=1
+exit "$result"
