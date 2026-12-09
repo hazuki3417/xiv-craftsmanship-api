@@ -1,0 +1,93 @@
+name: Release
+
+run-name: Release ${{ inputs.version || github.ref_name }}
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (vMAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-management
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+  RELEASE_SHA: ${{ github.sha }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Validate release request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+          else
+            test "$GITHUB_REF" = "refs/tags/$VERSION"
+          fi
+          bash .github/scripts/release-state.sh check
+
+  quality-gate:
+    needs: validate
+    uses: ./.github/workflows/quality-gate.yml
+
+  image:
+    needs: quality-gate
+    uses: ./.github/workflows/publish-image.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      version: ${{ inputs.version || github.ref_name }}
+
+  publish:
+    needs: [quality-gate, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_IMAGE: ghcr.io/hazuki3417/xiv-craftsmanship-api
+      IMAGE: ghcr.io/hazuki3417/xiv-craftsmanship-api
+      RELEASE_DIGEST: ${{ needs.image.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Verify immutable image references
+        run: |
+          set -euo pipefail
+          test "$(python3 .github/scripts/registry-inspect.py "$VERSION")" = "$RELEASE_DIGEST"
+          test "$(python3 .github/scripts/registry-inspect.py "$RELEASE_SHA")" = "$RELEASE_DIGEST"
+      - name: Create or verify GitHub Release
+        run: bash .github/scripts/release-state.sh publish
+      - name: Update latest after successful release
+        run: |
+          set -euo pipefail
+          bash .github/scripts/release-state.sh check
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" "$IMAGE@$RELEASE_DIGEST"
+          test "$(python3 .github/scripts/registry-inspect.py latest)" = "$RELEASE_DIGEST"
