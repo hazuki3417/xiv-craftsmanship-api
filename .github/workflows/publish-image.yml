@@ -83,7 +83,7 @@ jobs:
             bash .github/scripts/release-state.sh check
             current=$(python3 .github/scripts/registry-inspect.py "$VERSION")
             if [[ -z "$current" ]]; then
-              docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$digest"
+              docker buildx imagetools create --prefer-index=false --tag "$IMAGE:$VERSION" "$IMAGE@$digest"
             else
               test "$current" = "$digest"
             fi
@@ -91,7 +91,7 @@ jobs:
           else
             head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)
             if [[ "$head" == "$RELEASE_SHA" ]]; then
-              docker buildx imagetools create --tag "$IMAGE:develop" "$IMAGE@$digest"
+              docker buildx imagetools create --prefer-index=false --tag "$IMAGE:develop" "$IMAGE@$digest"
             else
               echo "develop advanced; keep SHA tag only"
             fi

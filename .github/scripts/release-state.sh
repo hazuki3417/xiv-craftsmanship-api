@@ -12,7 +12,7 @@ check_state() {
   jq -e '.behind_by == 0' <<< "$comparison" >/dev/null
   # Only release the current main head. Older tag pushes are rejected, not promoted.
   [[ "$main" == "$RELEASE_SHA" ]] || { echo "Release target is no longer main HEAD" >&2; return 1; }
-  refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" --jq '.[] | select(.ref == "refs/tags/"+env.VERSION) | .object.sha')
+  refs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$VERSION" | jq -r --arg version "$VERSION" '.[] | select(.ref == ("refs/tags/"+$version)) | .object.sha')
   if [[ -n "$refs" ]]; then
     # Dereference annotated tags via the commits endpoint.
     resolved=$(gh api "repos/$GITHUB_REPOSITORY/commits/$VERSION" --jq .sha)
@@ -37,7 +37,7 @@ case "${1:?}" in
       metadata=$(printf '%s\nImage: %s@%s\nVersion-tag: %s:%s' "$metadata" "$RELEASE_IMAGE" "$RELEASE_DIGEST" "$RELEASE_IMAGE" "$VERSION")
     fi
     # An existing release is reusable only if its immutable metadata matches.
-    existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == env.VERSION)')
+    existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -c --arg version "$VERSION" '.[] | select(.tag_name == $version)')
     if [[ -n "$existing" ]]; then
       jq -e '.draft == false and .prerelease == false' <<< "$existing" >/dev/null
       [[ -n "$refs" ]] || { echo "Existing release has no Git tag" >&2; exit 1; }

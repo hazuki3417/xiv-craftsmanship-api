@@ -89,5 +89,5 @@ jobs:
         run: |
           set -euo pipefail
           bash .github/scripts/release-state.sh check
-          docker buildx imagetools create --tag "$IMAGE:latest" "$IMAGE@$RELEASE_DIGEST"
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" "$IMAGE@$RELEASE_DIGEST"
           test "$(python3 .github/scripts/registry-inspect.py latest)" = "$RELEASE_DIGEST"
