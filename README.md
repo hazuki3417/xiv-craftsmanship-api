@@ -65,11 +65,11 @@ Generatorのバージョンは7.12.0に固定します。
 docker build -f docker/xiv-craftsmanship-api/Dockerfile -t xiv-craftsmanship-api:local .
 ```
 
-.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Go toolchainは既存go.modの1.22系を暫定維持し、サポート対象への更新は別途検討します。RuntimeはAlpine 3.23を暫定採用し、CIでビルド・Digest・サイズ・非root実行を確認します。ベースイメージのDigest固定は確認結果を踏まえて別途行います。既存API契約の期待値と固定DB fixtureは変更しません。
+.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Go toolchainは既存go.modの1.22系を暫定維持し、サポート対象への更新は別途検討します。RuntimeはAlpine 3.23を使用し、ベースイメージは検証済みDigestで固定します。CIでビルド・サイズ・非root実行・linux/amd64を確認します。CI Runnerと本番EC2は同じアーキテクチャを使用し、マルチアーキテクチャビルドは採用しません。Digest更新はDependabot等のPRと既存CIで検証します。既存API契約の期待値と固定DB fixtureは変更しません。
 
 ## GHCRイメージ公開
 
-mainへのpush、またはdevelop/mainからの手動実行で、API Validation・Dataset Integration・OpenAPI Generationの成功後にGHCRへ公開します。PRではビルド検証のみ行います。
+mainへのpush、またはdevelop/mainからの手動実行で、API Validation・Dataset Integration・OpenAPI Generation・API Contractの成功後にGHCRへ公開します。PRではビルド検証のみ行います。
 
 コミットSHAタグと、develop（最後に公開した開発用イメージ）またはlatest（main）を付与します。再実行によりSHAタグが更新されることがあります。3層結合テストではタグを直接指定し（既定develop、必要に応じてSHAタグ）、実際に起動したImage IDとRepoDigestsをSmoke Testで記録します。digestの事前解決は行いません。パッケージの可視性・参照権限はGHCRで管理します。GHCRへの公開とサービス提供環境へのデプロイは別工程です。
 
