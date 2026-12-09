@@ -1,0 +1,22 @@
+name: CI / Quality Gate
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - '.github/workflows/quality-gate.yml'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  api-validation:
+    uses: ./.github/workflows/api-validation.yml
+  dataset-integration:
+    uses: ./.github/workflows/dataset-integration.yml
+  openapi-generation:
+    uses: ./.github/workflows/openapi-generation.yml
+  api-contract:
+    uses: ./.github/workflows/api-contract.yml
