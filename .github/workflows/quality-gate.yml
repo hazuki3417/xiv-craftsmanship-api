@@ -3,13 +3,15 @@ name: CI / Quality Gate
 on:
   pull_request:
     branches: [develop, main]
-    paths:
-      - '.github/workflows/quality-gate.yml'
   workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  group: quality-gate-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   api-validation:
@@ -20,3 +22,57 @@ jobs:
     uses: ./.github/workflows/openapi-generation.yml
   api-contract:
     uses: ./.github/workflows/api-contract.yml
+
+  pull-request-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build without publishing
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/xiv-craftsmanship-api/Dockerfile
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+  release-workflow-validation:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/release-workflow-validation.yml
+
+  required:
+    name: Quality Gate Result
+    if: always()
+    needs:
+      - api-validation
+      - dataset-integration
+      - openapi-generation
+      - api-contract
+      - pull-request-build
+      - release-workflow-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify expected and actual checks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RESULTS: ${{ toJSON(needs) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e --arg event "$EVENT_NAME" '
+            ([.["api-validation"].result, .["dataset-integration"].result,
+              .["openapi-generation"].result, .["api-contract"].result] |
+              all(.[]; . == "success")) and
+            ([.["pull-request-build"].result, .["release-workflow-validation"].result] |
+              all(.[]; . == (if $event == "pull_request" then "success" else "skipped" end)))
+          ' <<< "$RESULTS" >/dev/null
