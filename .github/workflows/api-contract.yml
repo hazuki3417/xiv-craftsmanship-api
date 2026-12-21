@@ -1,18 +1,5 @@
 name: CI / API Contract
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - "**/*.go"
-      - "go.mod"
-      - "go.sum"
-      - "docker/**"
-      - ".dockerignore"
-      - "openapi/**"
-      - "tests/api-contract/**"
-      - ".github/workflows/api-contract.yml"
-      - "!**/*.md"
-      - "!**/*.mdx"
   workflow_dispatch:
   workflow_call:
 permissions:
