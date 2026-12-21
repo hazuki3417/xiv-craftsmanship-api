@@ -8,7 +8,15 @@ updates:
       time: "09:00"
       timezone: Asia/Tokyo
     groups:
-      go-dependencies:
+      go-compatible:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      go-review:
+        applies-to: version-updates
         patterns:
           - "*"
     open-pull-requests-limit: 5
@@ -34,7 +42,17 @@ updates:
       time: "09:30"
       timezone: Asia/Tokyo
     groups:
-      github-actions:
+      github-actions-compatible:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - dependabot/fetch-metadata
+        update-types:
+          - minor
+          - patch
+      github-actions-review:
+        applies-to: version-updates
         patterns:
           - "*"
     open-pull-requests-limit: 5

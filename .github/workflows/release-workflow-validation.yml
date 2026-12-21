@@ -24,3 +24,5 @@ jobs:
           go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes=
           bash -n .github/scripts/release-state.sh
           python3 -m py_compile .github/scripts/registry-inspect.py
+      - name: Test Dependabot auto-merge policy
+        run: bash scripts/ci/test-dependabot-policy.sh
