@@ -80,6 +80,20 @@ func (b *recipeBuilder) build(ctx context.Context, c *domain.Craft, depth int) (
 		}
 		result.value.Materials = append(result.value.Materials, material)
 	}
+	// Order siblings before caching so every candidate subtree uses the same order.
+	sort.SliceStable(result.value.Materials, func(i, j int) bool {
+		a, b := result.value.Materials[i], result.value.Materials[j]
+		if a.IsCrystal != b.IsCrystal {
+			return a.IsCrystal
+		}
+		if a.IsCraftable != b.IsCraftable {
+			return a.IsCraftable
+		}
+		if a.ItemName != b.ItemName {
+			return a.ItemName < b.ItemName
+		}
+		return a.ItemID < b.ItemID
+	})
 	b.memo[c.ID] = result
 	return result, nil
 }
