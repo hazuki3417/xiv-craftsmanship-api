@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"reflect"
+	"slices"
 
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/domain"
 	"github.com/hazuki3417/xiv-craftsmanship-api/internal/application"
@@ -68,9 +70,9 @@ func TestAlternativeRecipesAndClassification(t *testing.T) {
 	result, err := u.GetRecipe(ctx,root.ID)
 	if err != nil { t.Fatal(err) }
 	if len(result.Materials) != 2 { t.Fatal("missing materials") }
-	recipes := result.Materials[0].Recipes
+	recipes := result.Materials[1].Recipes
 	if len(recipes) != 2 || recipes[0].RecipeID != a.ID || recipes[1].RecipeID != b.ID { t.Fatal("candidate ordering or identity lost") }
-	if !result.Materials[1].IsCrystal || result.Materials[1].Recipes == nil || len(result.Materials[1].Recipes) != 0 { t.Fatal("invalid crystal") }
+	if !result.Materials[0].IsCrystal || result.Materials[0].Recipes == nil || len(result.Materials[0].Recipes) != 0 { t.Fatal("invalid crystal") }
 	part.IsCraftable = false
 	if _,err := u.GetRecipe(ctx,root.ID); !errors.Is(err,application.ErrInconsistent) { t.Fatalf("expected inconsistent classification, got %v",err) }
 	part.IsCraftable = true
@@ -93,4 +95,69 @@ func TestExpandedTreeLimit(t *testing.T) {
 	}
 	u:=application.New(f)
 	if _,err:=u.GetRecipe(ctx,"r0000000000");!errors.Is(err,application.ErrInconsistent){t.Fatalf("expected expanded tree limit, got %v",err)}
+}
+
+func TestRecipeMaterialOrder(t *testing.T) {
+	root := craft("recipe00001", "item0000001")
+	a := craft("recipe00002", "item0000002")
+	b := craft("recipe00003", "item0000002")
+	material := func(parent *domain.Craft, id, name string, quantity int, crystal, craftable bool) *domain.Material {
+		kind := "material"
+		if crystal {
+			kind = "crystal"
+		}
+		return &domain.Material{RecipeID: parent.ID, ParentItemID: parent.ItemID, ChildItemID: id, ChildItemName: name, Quantity: quantity, Type: kind, IsCrystal: crystal, IsCraftable: craftable}
+	}
+	children := func(parent *domain.Craft) []*domain.Material {
+		return []*domain.Material{
+			material(parent, "item0000005", "同名", 1, false, false),
+			material(parent, "item0000006", "Z", 2, true, false),
+			material(parent, "item0000004", "同名", 3, false, false),
+			material(parent, "item0000007", "A", 4, false, false),
+			material(parent, "item0000008", "A", 5, true, false),
+		}
+	}
+	f := fixture{
+		byID: map[string]*domain.Craft{root.ID: root},
+		byItem: map[string][]*domain.Craft{a.ItemID: {b, a}},
+		materials: map[string][]*domain.Material{
+			root.ID: append(children(root), material(root, a.ItemID, a.Name, 6, false, true)),
+			a.ID: children(a),
+			b.ID: children(b),
+		},
+	}
+	u := application.New(f)
+	first, err := u.GetRecipe(context.Background(), root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(materials []application.Material, wantIDs []string, wantQuantities []int) {
+		t.Helper()
+		if len(materials) != len(wantIDs) {
+			t.Fatalf("unexpected material count: %d", len(materials))
+		}
+		for i, m := range materials {
+			if m.ItemID != wantIDs[i] || m.Quantity != wantQuantities[i] {
+				t.Fatalf("material %d: got %s quantity %d", i, m.ItemID, m.Quantity)
+			}
+		}
+	}
+	check(first.Materials, []string{"item0000008", "item0000006", a.ItemID, "item0000007", "item0000004", "item0000005"}, []int{5, 2, 6, 4, 3, 1})
+	candidates := first.Materials[2].Recipes
+	if len(candidates) != 2 || candidates[0].RecipeID != a.ID || candidates[1].RecipeID != b.ID {
+		t.Fatal("candidate ordering changed")
+	}
+	for _, candidate := range candidates {
+		check(candidate.Materials, []string{"item0000008", "item0000006", "item0000007", "item0000004", "item0000005"}, []int{5, 2, 4, 3, 1})
+	}
+	for _, materials := range f.materials {
+		slices.Reverse(materials)
+	}
+	second, err := u.GetRecipe(context.Background(), root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(first, second) {
+		t.Fatal("recipe response depends on repository material order")
+	}
 }
