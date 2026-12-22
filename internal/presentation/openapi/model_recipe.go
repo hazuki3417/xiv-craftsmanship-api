@@ -31,6 +31,7 @@ type Recipe struct {
 
 	Pieces int32 `json:"pieces"`
 
+	// 全階層・全候補レシピで、同一親レシピの素材をクリスタル、中間素材、末端素材の順に返す。同一分類内ではitemName、同名の場合はitemIdの昇順（Go標準の文字列比較）。
 	Materials []Material `json:"materials"`
 }
 
