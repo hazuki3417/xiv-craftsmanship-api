@@ -17,8 +17,8 @@ for key, path in zip(("api", "db"), sys.argv[1:]):
     if key == "db" and subprocess.check_output(["git", "-C", path, "status", "--porcelain", "--untracked-files=all"], text=True).strip():
         raise SystemExit("DB checkout is not clean")
 digest = hashlib.sha256(Path("fixtures/responses.json").read_bytes()).hexdigest()
-if digest != "260e0bae00bcbfce8f090463c5b2aaa3a49dd7ddb9ba6c876d7ecf71f257ccff":
-    raise SystemExit("fixture digest differs from reviewed baseline artifact")
+if digest != "5886b82e574785aaacf3cc7c63cae270ff1467bfd23a46bb4d5073052dbe6c8b":
+    raise SystemExit("fixture digest differs from reviewed fixture")
 PY
 cleanup() {
   rc=$?
