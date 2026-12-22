@@ -49,6 +49,17 @@ Generatorのバージョンは7.12.0に固定します。
 
 手書きのサービス・コントローラー・ドメインコードは上書きしません。CIでは2回の再生成、コミット済みモデルとの比較、手書きサービスの変換処理のテストを行います。送信JSONには生成された必須フィールド検証ヘルパーを使用せず、falseの真偽値・空配列を含む意味上の妥当性をドメインで検証します。
 
+### Actionsでモデルを再生成する
+
+1. 作業ブランチにOpenAPI仕様の変更をコミットする。
+2. [常設の生成依頼Issue #47](https://github.com/hazuki3417/xiv-craftsmanship-api/issues/47) に `/openapi generate feature/example`（ブランチ名は対象に置き換える）とコメントする。Owner・Member・Collaboratorの新規コメントが対象となる。Actionsの `Automation / OpenAPI Code Generation` をdevelopから手動実行し、`target_branch` を指定してもよい。
+3. 生成された `internal/presentation/openapi/model_*.go` の追加・変更・削除だけを含むPRが作業ブランチ向けに作成される。差分がない場合はPRが作成されない。
+4. 生成元のコミットと差分を確認し、承認用PRを手動でマージする。その後、作業ブランチからdevelopへの通常PRで既存のQuality Gateを確認する。
+
+対象は作業ブランチに限定する。develop、main、生成候補ブランチは指定できない。生成中に対象ブランチが更新された場合は再依頼する。既存の承認用PRがある場合はレビューし、不要なら閉じてから再依頼する。候補ブランチの強制更新・対象ブランチへの直接push・自動承認・自動マージは行わない。
+
+ActionsからPRを作成するため、リポジトリのSettings → Actions → Generalで `Allow GitHub Actions to create and approve pull requests` を許可する必要がある。このワークフローではPRを作成するためだけに使用し、承認は行わない。
+
 ## ブランチ運用
 
 - developをデフォルト・開発基準とし、作業ブランチと通常PRはdevelopを基準とします。

@@ -15,6 +15,8 @@ develop・main向けのPull Requestでは、変更ファイルにかかわらず
 
 各4検査とRelease Workflow Validationは個別にworkflow_dispatchで実行できる。部分検証をPRのQuality Gateの代わりにしない。
 
+`Automation / OpenAPI Code Generation` は生成モデルの更新を依頼するためのワークフローであり、品質検証とは分けて実行する。生成ジョブは読み取り権限で `make inspect` と `make gen` を実行し、書き込み権限を持つ別ジョブは生成モデルだけを承認用PRへ反映する。既存の `CI / OpenAPI Generation` ではコミット済みモデルと再生成結果の一致を引き続き検証する。依頼方法は [README](../README.md#actionsでモデルを再生成する) を参照する。
+
 Prepare Release・Release・手動のdevelopイメージ公開（CI / GHCR Images）は、従来どおり4検査をすべて通過してから後続処理を実行する。PRではGHCRへ公開しない。詳細なリリース手順は [release.md](release.md) を参照する。
 
 各検査の実装・テスト用リポジトリの固定SHAは変更しない。CodeQLを含む必須ステータスチェックの登録およびDependabot自動マージの有効化は、実PRの検査結果を確認した後の別作業とする。
