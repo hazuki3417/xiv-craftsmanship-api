@@ -21,8 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      TARGET: ${{ inputs.target }}
+      TARGET: ${{ inputs.target || 'all' }}
       SUBJECT_SHA: ${{ inputs.api_commit || github.sha }}
+      API_SOURCE: ${{ github.workspace }}/api-source
+      FIXTURE_DB: ${{ github.workspace }}/fixture-db
+      COMPOSE_FILE: ${{ github.workspace }}/measurement/tests/api-contract/compose.yaml
+      COMPOSE_PROJECT_NAME: api-performance-${{ github.run_id }}-${{ github.run_attempt }}
+      COMPOSE_PROFILES: test
+      RESULTS: ${{ github.workspace }}/measurement-results
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,23 +61,74 @@ jobs:
           ref: ${{ steps.revision.outputs.db_sha }}
           path: fixture-db
           persist-credentials: false
-      - name: Measure and validate raw files
+      - name: Start isolated environment
+        env:
+          DB_SHA: ${{ steps.revision.outputs.db_sha }}
         shell: bash
         run: |
-          python3 -B measurement/tests/api-performance/run.py \
-            --api-source "$GITHUB_WORKSPACE/api-source" \
-            --fixture-db "$GITHUB_WORKSPACE/fixture-db" \
-            --api-commit "$SUBJECT_SHA" --target "$TARGET" \
-            --project "api-performance-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
-            --output "$GITHUB_WORKSPACE/measurement-results"
+          set -euo pipefail
+          test "$(git -C measurement rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C "$API_SOURCE" rev-parse HEAD)" = "$SUBJECT_SHA"
+          test "$(git -C "$FIXTURE_DB" rev-parse HEAD)" = "$DB_SHA"
+          mkdir -p "$RESULTS"
+          docker compose pull k6
+          docker compose --progress plain build db api 2>&1 | tee "$RESULTS/build.log"
+          docker compose up -d --no-build --wait --wait-timeout 480 db api
+      - name: Record measurement metadata
+        env:
+          DB_SHA: ${{ steps.revision.outputs.db_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          k6_ref=$(docker compose config --format json | jq -er '.services.k6.image')
+          k6_image=$(docker image inspect "$k6_ref" | jq -ce '.[0] | {id: .Id, repo_digests: .RepoDigests}')
+          k6_version=$(docker compose run --no-deps -T --pull never k6 version)
+          api_image=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q api)")
+          db_image=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q db)")
+          docker_info=$(docker info --format '{"cpus":{{.NCPU}},"memory_bytes":{{.MemTotal}},"os":{{json .OperatingSystem}},"architecture":{{json .Architecture}},"server_version":{{json .ServerVersion}}}')
+          fixture_sha=$(sha256sum measurement/tests/api-contract/fixtures/responses.json | cut -d ' ' -f 1)
+          jq -n \
+            --arg measurement_sha "$GITHUB_SHA" --arg api_sha "$SUBJECT_SHA" --arg db_sha "$DB_SHA" \
+            --arg target "$TARGET" --arg fixture_sha256 "$fixture_sha" \
+            --slurpfile config measurement/tests/api-performance/config.json \
+            --arg k6_reference "$k6_ref" --arg k6_version "$k6_version" --argjson k6 "$k6_image" \
+            --arg api_image "$api_image" --arg db_image "$db_image" \
+            --argjson docker "$docker_info" --arg compose_version "$(docker compose version --short)" \
+            --arg runner_os "$RUNNER_OS" --arg runner_arch "$RUNNER_ARCH" \
+            --arg runner_image "${ImageOS:-}" --arg runner_image_version "${ImageVersion:-}" \
+            --arg cpu_model "$(lscpu | grep -m1 '^Model name:' | cut -d: -f2- | xargs)" \
+            --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg recorded_at "$(date -u +%FT%TZ)" \
+            '{
+              schema_version: 2, $measurement_sha, $api_sha, $db_sha, $target,
+              $fixture_sha256, config: $config[0], $k6_reference, $k6_version,
+              images: {k6: $k6, api: {id: $api_image}, db: {id: $db_image}},
+              environment: {$docker, $compose_version, runner: {
+                $runner_os, $runner_arch, $runner_image, $runner_image_version, $cpu_model
+              }},
+              $run_id, $run_attempt, $recorded_at
+            }' > "$RESULTS/metadata.json"
+      - name: Measure with k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose run --no-deps -T --pull never \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE/measurement/tests/api-performance:/performance:ro" \
+            --volume "$RESULTS:/results" \
+            -e TARGET="$TARGET" k6 run \
+            --out json=/results/metrics.json.gz /performance/measure.js
+          test -s "$RESULTS/metrics.json.gz"
+      - name: Collect container logs on failure
+        if: failure()
+        continue-on-error: true
+        run: docker compose logs --no-color
       - name: Upload performance data
         if: success()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: measure-api-performance
-          path: |
-            measurement-results/metadata.json
-            measurement-results/raw/
+          path: measurement-results/
           if-no-files-found: error
           retention-days: 3
       - name: Upload diagnostic data
