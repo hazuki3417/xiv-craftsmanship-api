@@ -6,6 +6,10 @@ FFXIVの製作品検索と再帰的なレシピ情報を提供する参照専用
 
 [設計・実装方針](docs/architecture.md)を参照してください。
 
+## ローカル開発環境
+
+Devboxでは `go@1.27` を使用し、実行するパッチバージョンを `devbox.lock` に固定します。`GOTOOLCHAIN=local` により、Devboxで選択されたGo以外のtoolchainをGoコマンドから自動ダウンロードしません。現在はDevbox 1.27.4、CI・Docker 1.27.5を使用します。パッケージが更新された場合は `devbox update` でロックを再生成し、`devbox run -- go version`、`devbox run -- go test ./...` で確認します。
+
 ## 検索・レシピ取得
 
 - 検索語の前後の空白を除去し、SQLのワイルドカード文字はリテラルとして扱います。完全一致・前方一致・その他の一致の順に優先し、最大51件取得して先頭50件を返します。
@@ -76,7 +80,7 @@ ActionsからPRを作成するため、リポジトリのSettings → Actions �
 docker build -f docker/xiv-craftsmanship-api/Dockerfile -t xiv-craftsmanship-api:local .
 ```
 
-.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Go toolchainは既存go.modの1.22系を暫定維持し、サポート対象への更新は別途検討します。RuntimeはAlpine 3.23を使用し、ベースイメージは検証済みDigestで固定します。CIでビルド・サイズ・非root実行・linux/amd64を確認します。CI Runnerと本番EC2は同じアーキテクチャを使用し、マルチアーキテクチャビルドは採用しません。Digest更新はDependabot等のPRと既存CIで検証します。既存API契約の期待値と固定DB fixtureは変更しません。
+.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Goは1.27系を使用し、必要な最低バージョンとCIで使用するtoolchainをgo.modに記載します。Dockerのビルド環境はGo 1.27系、RuntimeはAlpine 3.25を使用し、ベースイメージは検証済みDigestで固定します。CIでビルド・サイズ・非root実行・linux/amd64を確認します。CI Runnerと本番EC2は同じアーキテクチャを使用し、マルチアーキテクチャビルドは採用しません。Digest更新はDependabot等のPRと既存CIで検証します。既存API契約の期待値と固定DB fixtureは変更しません。
 
 ## GHCRイメージ公開
 
