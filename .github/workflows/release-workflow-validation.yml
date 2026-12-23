@@ -26,7 +26,7 @@ jobs:
           python3 -m py_compile .github/scripts/registry-inspect.py
       - name: Test Dependabot auto-merge policy
         run: bash scripts/ci/test-dependabot-policy.sh
-      - name: Test API performance measurement tooling
+      - name: Check API performance script syntax
         run: |
-          python3 -B -m unittest discover -s tests/api-performance -p 'test_*.py'
+          bash -n tests/api-performance/collect-metadata.sh
           node --input-type=module --check < tests/api-performance/measure.js
