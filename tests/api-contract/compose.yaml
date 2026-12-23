@@ -34,7 +34,7 @@ services:
       timeout: 5s
       retries: 60
   k6:
-    image: grafana/k6:0.57.0
+    image: grafana/k6:2.4.0
     environment:
       BASE_URL: http://api:8080
     volumes:

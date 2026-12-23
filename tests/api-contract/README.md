@@ -1,6 +1,6 @@
 # API contract regression tests
 
-Refs #14. This is a black-box HTTP/JSON regression suite using k6 0.57.0.
+Refs #14. This is a black-box HTTP/JSON regression suite using the k6 version pinned in [compose.yaml](compose.yaml).
 No Go implementation code or search/tree algorithms are imported into the tests.
 
 ## Run locally
