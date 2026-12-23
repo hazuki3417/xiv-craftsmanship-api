@@ -1,0 +1,12 @@
+{
+  "rate": 5,
+  "warmup_seconds": 15,
+  "measurement_seconds": 60,
+  "preallocated_vus": 20,
+  "timeout_seconds": 10,
+  "graceful_stop_seconds": 10,
+  "cases": {
+    "search": ["C04", "C05", "C06"],
+    "recipe": ["R01", "R04-iron", "R03-chair"]
+  }
+}
