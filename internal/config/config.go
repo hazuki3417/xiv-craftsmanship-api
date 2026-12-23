@@ -14,6 +14,7 @@ const ServiceName = "xiv-craftsmanship-api"
 type Env struct {
 	Stage              string `env:"STAGE" envDefault:"development"`
 	Port               string `env:"PORT" envDefault:"8080"`
+	OTelSDKDisabled    bool   `env:"OTEL_SDK_DISABLED" envDefault:"true"`
 	PostgreSqlHost     string `env:"POSTGRE_SQL_HOST" envDefault:"localhost:5432"`
 	PostgreSqlUsername string `env:"POSTGRE_SQL_USERNAME" envDefault:"example"`
 	PostgreSqlPassword string `env:"POSTGRE_SQL_PASSWORD" envDefault:"example"`
@@ -37,4 +38,3 @@ func Load(logger *zap.Logger) *Env {
 	}
 	return &envconfig
 }
-
