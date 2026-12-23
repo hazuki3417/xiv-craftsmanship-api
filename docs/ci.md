@@ -23,8 +23,8 @@ Prepare Release・Release・手動のdevelopイメージ公開（CI / GHCR Image
 
 Dependabotの自動マージ条件と導入手順は [dependabot-auto-merge.md](dependabot-auto-merge.md) を参照する。
 
-## API性能計測
+## API性能計測・性能テスト
 
-利用者は `CI / API Performance Measurement` を手動実行する。計測方法は起動時のコミット、評価対象APIは入力した完全SHAに固定する。DBはAPI Contract Testと同じ固定リビジョン、k6は同じComposeのイメージタグを使用する。k6を1回実行し、シナリオ別に計測する。k6の生データ（JSON Lines/gzip）、メタデータ、ビルドログは3日間保存される。
+利用者は `CI / API Performance Measurement` を手動実行する。`mode=measure`（既定）で性能計測、`mode=test` で本計測のケース別p95の応答時間閾値をk6のThresholdsで判定する。計測方法は起動時のコミット、評価対象APIは入力した完全SHAに固定する。DBはAPI Contract Testと同じ固定リビジョン、k6は同じComposeのイメージタグを使用する。k6を1回実行し、シナリオ別に計測する。k6の生データ（JSON Lines/gzip）、メタデータ、ビルドログは3日間保存される。
 
 PR・リリースの品質検証には計測実行や性能値の合否判定を追加しない。Release Workflow Validationではk6スクリプトとメタデータ収集スクリプトの構文を検査する（コンテナを起動しない）。GitHub-hosted Runnerはジョブ終了後に破棄されるため、性能計測Workflowではコンテナやイメージを明示的に削除しない。計測方法・負荷条件・ローカル手順は [API性能計測ガイド](../tests/api-performance/README.md) を参照する。

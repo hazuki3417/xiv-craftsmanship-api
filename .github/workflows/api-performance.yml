@@ -3,6 +3,11 @@ name: CI / API Performance Measurement
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Execution mode (measure or performance test)
+        type: choice
+        default: measure
+        options: [measure, test]
       target:
         description: Measurement target
         type: choice
@@ -21,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
+      MODE: ${{ inputs.mode || 'measure' }}
       TARGET: ${{ inputs.target || 'all' }}
       SUBJECT_SHA: ${{ inputs.api_commit || github.sha }}
       API_SOURCE: ${{ github.workspace }}/api-source
@@ -43,11 +49,12 @@ jobs:
             echo "::error::api_commit must be a full lowercase commit SHA"
             exit 1
           }
+          case "$MODE" in measure|test) ;; *) exit 1 ;; esac
           case "$TARGET" in all|search|recipe) ;; *) exit 1 ;; esac
           db_sha=$(jq -er '.db | select(test("^[0-9a-f]{40}$"))' measurement/tests/api-contract/baseline.json)
           echo "db_sha=$db_sha" >> "$GITHUB_OUTPUT"
-          printf 'Measurement commit: %s\n\nSubject commit: %s\n\nDB commit: %s\n' \
-            "$GITHUB_SHA" "$SUBJECT_SHA" "$db_sha" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Mode: %s\n\nTarget: %s\n\nMeasurement commit: %s\n\nSubject commit: %s\n\nDB commit: %s\n' \
+            "$MODE" "$TARGET" "$GITHUB_SHA" "$SUBJECT_SHA" "$db_sha" >> "$GITHUB_STEP_SUMMARY"
       - name: Checkout measurement subject
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +94,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE/measurement/tests/api-performance:/performance:ro" \
             --volume "$RESULTS:/results" \
-            -e TARGET="$TARGET" k6 run \
+            -e MODE="$MODE" -e TARGET="$TARGET" k6 run \
             --out json=/results/metrics.json.gz /performance/measure.js
           test -s "$RESULTS/metrics.json.gz"
       - name: Collect container logs on failure

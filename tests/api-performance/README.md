@@ -1,6 +1,6 @@
-# API性能計測
+# API性能計測・性能テスト
 
-Refs #54. APIの実装変更前後のHTTP性能を比較するため、k6で固定ケースを計測する。[API Contract Test](../api-contract/README.md) は別に実行し、39ケースの入出力仕様・異常系を検証する。計測時はWebや本番環境に接続しない。
+Refs #54, #57. APIの実装変更前後のHTTP性能を比較するため、k6で固定ケースを計測する。性能テストでは、設定した応答時間の閾値を満たすか確認する。[API Contract Test](../api-contract/README.md) は別に実行し、39ケースの入出力仕様・異常系を検証する。計測時はWebや本番環境に接続しない。
 
 ## GitHub Actions
 
@@ -8,6 +8,7 @@ Refs #54. APIの実装変更前後のHTTP性能を比較するため、k6で固�
 
 | 入力 | 内容 |
 | --- | --- |
+| mode | measure（既定：性能計測）、test（性能テスト） |
 | target | all（既定）、search、recipe |
 | api_commit | 評価対象APIの完全な40桁の小文字コミットSHA。未指定時はWorkflow起動時のSHA |
 
@@ -35,7 +36,13 @@ WorkflowのStepでCheckout・Docker Composeの起動（healthcheckを含む）�
 
 リクエストは1 iterationあたりHTTP GET 1回とし、HTTP 200を確認する。リダイレクトは追わない。レスポンス本文の期待値との一致検査は既存Contract Testの責務とし、計測時にはJSONを解析しない。性能比較の前提として、比較するAPIの入出力仕様が維持されていることを別途確認する。
 
-k6の標準ThresholdsでHTTP失敗0、チェック成功率100%、dropped_iterations 0、各シナリオのHTTPリクエスト数が0件より多いことを確認する。時間ベースの実行では終了付近で件数が増減し得るため、期待件数との完全一致や上限判定は行わない。実際の件数はk6の生データに記録される。性能値による合否閾値は設定しない。初期の負荷条件は実利用者数やSLOから決めた値ではなく、限界性能を保証しない。
+k6の標準ThresholdsでHTTP失敗0、チェック成功率100%、dropped_iterations 0、各シナリオのHTTPリクエスト数が0件より多いことを確認する。時間ベースの実行では終了付近で件数が増減し得るため、期待件数との完全一致や上限判定は行わない。実際の件数はk6の生データに記録される。初期の負荷条件は実利用者数やSLOから決めた値ではなく、限界性能を保証しない。
+
+## 性能テスト
+
+`mode=measure` では応答時間の合否判定を行わない。`mode=test` では、共通のThresholdsに加えて、選択したケースの本計測シナリオの `http_req_duration` に対し、[config.json](config.json) の `p95_threshold_ms` を使用する。ウォームアップの応答時間は判定対象外とする。
+
+初期値の決定理由と各値は [Issue #57](https://github.com/hazuki3417/xiv-craftsmanship-api/issues/57) に記録する。初回計測（[実行結果 #51257265313](https://github.com/hazuki3417/xiv-craftsmanship-api/actions/runs/51257265313)）に対して余裕を持たせた初期値とする。実利用者数やSLOから算出した値ではない。閾値を満たさない場合、k6が非ゼロの終了コードを返し、Workflowは失敗となる。計測値や要件に変化があった場合に閾値を見直す。PRのQuality Gateには追加しない。
 
 ## ローカル（必要に応じて）
 
@@ -57,9 +64,11 @@ docker compose run --no-deps -T --pull never \
   --user "$(id -u):$(id -g)" \
   --volume "$PWD/tests/api-performance:/performance:ro" \
   --volume "$RESULTS:/results" \
-  -e TARGET=all k6 run \
+  -e MODE=measure -e TARGET=all k6 run \
   --out json=/results/metrics.json.gz /performance/measure.js
 ```
+
+性能テストを実行するときは `-e MODE=test` に変更する。
 
 ローカルではリソースが残るため、利用者がほかの用途に使用していないことを確認したうえで必要に応じて `docker compose down --volumes --remove-orphans` を実行する。この手順ではCIと同じメタデータを自動生成しない。比較に用いる標準の計測はGitHub Actionsから実行する。
 
@@ -68,7 +77,9 @@ docker compose run --no-deps -T --pull never \
 成功時は `measure-api-performance` が3日間保存される。失敗・キャンセル時は、取得済みデータを `measure-api-performance-failed` として可能な範囲で保存する。k6の標準出力と失敗時のコンテナログはActionsのログで確認する。
 
 - `metrics.json.gz`: k6の標準JSON Lines出力。Metric/Pointレコードのタグ `case_id`、`phase`（warmup/measurement）、`scenario` で各ケース・フェーズを識別する。
-- `metadata.json`: 計測側/API/DBのSHA、フィクスチャSHA256、対象・設定、実際のk6バージョンとイメージID・RepoDigest、稼働したAPI/DBのイメージID、Runner・Docker情報、run ID・attemptを記録する。
+- `metadata.json`: 計測側/API/DBのSHA、フィクスチャSHA256、実行モード・対象・設定（`config.p95_threshold_ms` を含む）、実際のk6バージョンとイメージID・RepoDigest、稼働したAPI/DBのイメージID、Runner・Docker情報、run ID・attemptを記録する。
+
+  `mode=test` のときだけ、`target` が選択するケースの `config.p95_threshold_ms` が適用された応答時間閾値となる。全閾値と判定結果はk6の標準出力で確認する。メタデータのschema_versionは3（2は実行モードの追加前）。
 - `build.log`: API/DBのビルドログ。DBのFROMはタグ指定であり、解決済みベースイメージのdigestが出力された場合は比較に利用できる。
 
 ## 比較・分析

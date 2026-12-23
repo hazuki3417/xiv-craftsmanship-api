@@ -13,7 +13,7 @@ docker_info=$(docker info --format '{"cpus":{{.NCPU}},"memory_bytes":{{.MemTotal
 fixture_sha=$(sha256sum "$script_dir/../api-contract/fixtures/responses.json" | cut -d ' ' -f 1)
 jq -n \
   --arg measurement_sha "$GITHUB_SHA" --arg api_sha "$SUBJECT_SHA" --arg db_sha "$DB_SHA" \
-  --arg target "$TARGET" --arg fixture_sha256 "$fixture_sha" \
+  --arg mode "${MODE:-measure}" --arg target "$TARGET" --arg fixture_sha256 "$fixture_sha" \
   --slurpfile config "$script_dir/config.json" \
   --arg k6_reference "$k6_ref" --arg k6_version "$k6_version" --argjson k6 "$k6_image" \
   --arg api_image "$api_image" --arg db_image "$db_image" \
@@ -24,7 +24,7 @@ jq -n \
   --arg run_id "$GITHUB_RUN_ID" --arg run_attempt "$GITHUB_RUN_ATTEMPT" \
   --arg recorded_at "$(date -u +%FT%TZ)" \
   '{
-    schema_version: 2, $measurement_sha, $api_sha, $db_sha, $target,
+    schema_version: 3, $measurement_sha, $api_sha, $db_sha, $mode, $target,
     $fixture_sha256, config: $config[0], $k6_reference, $k6_version,
     images: {k6: $k6, api: {id: $api_image}, db: {id: $db_image}},
     environment: {$docker, $compose_version, runner: {

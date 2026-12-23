@@ -3,7 +3,9 @@ import { check } from 'k6';
 
 const config = JSON.parse(open('./config.json'));
 const fixtures = JSON.parse(open('/tests/fixtures/responses.json'));
+const mode = __ENV.MODE || 'measure';
 const target = __ENV.TARGET || 'all';
+if (!['measure', 'test'].includes(mode)) throw new Error('Invalid MODE: ' + mode);
 if (!['all', 'search', 'recipe'].includes(target)) throw new Error('Invalid TARGET: ' + target);
 if (__ENV.BASE_URL !== 'http://api:8080') throw new Error('Use the isolated Compose API');
 
@@ -43,6 +45,11 @@ for (const caseId of cases) {
     };
     // Require activity in each scenario, not an exact number of requests.
     thresholds['http_reqs{scenario:' + name + '}'] = ['count>0'];
+    if (mode === 'test' && phase === 'measurement') {
+      const limit = config.p95_threshold_ms?.[caseId];
+      if (!Number.isFinite(limit) || limit <= 0) throw new Error('Invalid p95 threshold for ' + caseId);
+      thresholds['http_req_duration{scenario:' + name + '}'] = ['p(95)<' + limit];
+    }
     start += duration + config.graceful_stop_seconds;
   }
 }
