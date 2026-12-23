@@ -9,7 +9,7 @@ develop・main向けのPull Requestでは、変更ファイルにかかわらず
 | OpenAPI Generation（仕様と生成モデル） | 実行 | 実行 |
 | API Contract（固定DBを使うHTTP回帰検査） | 実行 | 実行 |
 | GHCR非公開ビルド（Buildx、push:false） | 実行 | 対象外 |
-| Release Workflow Validation（全Workflowの構文、リリース用スクリプト、Dependabot判定の回帰テスト） | 実行 | 対象外 |
+| Release Workflow Validation（全Workflowの構文、リリース用スクリプト、Dependabot判定・性能計測ツールの回帰テスト） | 実行 | 対象外 |
 
 `Quality Gate Result` は、必要な検査がすべてsuccessとなった場合のみ成功する。failure・cancelled・予期しないskipped・結果の欠落は不合格とする。PR以外で意図的に実行しない2検査についてのみskippedを期待する。PRの新しいコミットでは古いQuality Gateの実行がキャンセルされる。手動・リリースの実行はPRのキャンセル対象としない。
 
@@ -22,3 +22,9 @@ Prepare Release・Release・手動のdevelopイメージ公開（CI / GHCR Image
 各検査の実装・テスト用リポジトリの固定SHAは変更しない。CodeQLを含む必須ステータスチェックの登録およびDependabot自動マージの有効化は、実PRの検査結果を確認した後の別作業とする。
 
 Dependabotの自動マージ条件と導入手順は [dependabot-auto-merge.md](dependabot-auto-merge.md) を参照する。
+
+## API性能計測
+
+利用者は `CI / API Performance Measurement` を手動実行する。計測方法は起動時のコミット、評価対象APIは入力した完全SHAに固定する。DBはAPI Contract Testと同じ固定リビジョン、k6は同じComposeのイメージタグを使用する。成果物はケース別のk6生データ（JSON Lines/gzip）とメタデータで、3日間保存される。
+
+PR・リリースの品質検証には計測実行や性能値の合否判定を追加しない。Release Workflow Validationでは計測ツールの構文・成果物検証・後片付けの回帰テストを実行する（コンテナを起動しない）。計測方法・負荷条件・ローカル手順は [API性能計測ガイド](../tests/api-performance/README.md) を参照する。

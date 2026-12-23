@@ -1,0 +1,84 @@
+name: CI / API Performance Measurement
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Measurement target
+        type: choice
+        default: all
+        options: [all, search, recipe]
+      api_commit:
+        description: API source commit SHA (empty uses workflow commit)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TARGET: ${{ inputs.target }}
+      SUBJECT_SHA: ${{ inputs.api_commit || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: measurement
+          persist-credentials: false
+      - name: Validate input and read fixed DB revision
+        id: revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SUBJECT_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::api_commit must be a full lowercase commit SHA"
+            exit 1
+          }
+          case "$TARGET" in all|search|recipe) ;; *) exit 1 ;; esac
+          db_sha=$(jq -er '.db | select(test("^[0-9a-f]{40}$"))' measurement/tests/api-contract/baseline.json)
+          echo "db_sha=$db_sha" >> "$GITHUB_OUTPUT"
+          printf 'Measurement commit: %s\n\nSubject commit: %s\n\nDB commit: %s\n' \
+            "$GITHUB_SHA" "$SUBJECT_SHA" "$db_sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout measurement subject
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SUBJECT_SHA }}
+          path: api-source
+          persist-credentials: false
+      - name: Checkout fixed DB
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hazuki3417/xiv-craftsmanship-db
+          ref: ${{ steps.revision.outputs.db_sha }}
+          path: fixture-db
+          persist-credentials: false
+      - name: Measure and validate raw files
+        shell: bash
+        run: |
+          python3 -B measurement/tests/api-performance/run.py \
+            --api-source "$GITHUB_WORKSPACE/api-source" \
+            --fixture-db "$GITHUB_WORKSPACE/fixture-db" \
+            --api-commit "$SUBJECT_SHA" --target "$TARGET" \
+            --project "api-performance-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --output "$GITHUB_WORKSPACE/measurement-results"
+      - name: Upload performance data
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measure-api-performance
+          path: |
+            measurement-results/metadata.json
+            measurement-results/raw/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload diagnostic data
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measure-api-performance-failed
+          path: measurement-results/
+          if-no-files-found: warn
+          retention-days: 3
