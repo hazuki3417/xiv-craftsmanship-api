@@ -8,7 +8,7 @@ FFXIVの製作品検索と再帰的なレシピ情報を提供する参照専用
 
 ## ローカル開発環境
 
-Devboxでは `go@1.27` を使用し、実行するパッチバージョンを `devbox.lock` に固定します。`GOTOOLCHAIN=local` により、Devboxで選択されたGo以外のtoolchainをGoコマンドから自動ダウンロードしません。現在はDevbox 1.27.4、CI・Docker 1.27.5を使用します。パッケージが更新された場合は `devbox update` でロックを再生成し、`devbox run -- go version`、`devbox run -- go test ./...` で確認します。
+Devboxでは `go@1.27` を使用し、実行するパッチバージョンを `devbox.lock` に固定します。`GOTOOLCHAIN=local` により、Devboxで選択されたGo以外のtoolchainをGoコマンドから自動ダウンロードしません。現在のGoバージョンはDevbox環境で1.27.4、CI・Dockerで1.27.5です。パッケージが更新された場合は `devbox update` でロックを再生成し、`devbox run -- go version`、`devbox run -- go test ./...` で確認します。
 
 ## 検索・レシピ取得
 
