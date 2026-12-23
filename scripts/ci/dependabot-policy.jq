@@ -1,5 +1,6 @@
 # Input: fetch-metadata updated-dependencies-json; $files[0]: PR file list.
-# $base_mod and $head_mod: immutable go.mod contents (empty for non-Go PRs).
+# $base_mod and $head_mod: immutable go.mod or k6 Compose contents (empty otherwise).
+# Keep the original argument names for compatibility with older PR workflows.
 def parse($pattern):
   if type == "string" then ([capture($pattern)] | .[0]) else null end;
 def version:
@@ -71,6 +72,28 @@ def action_file($names):
       $old[$i].prefix == $new[$i].prefix and $old[$i].name == $new[$i].name and
       $old[$i].sha != $new[$i].sha and ($names | index($old[$i].name) != null))
   else false end;
+# Only the pinned tag of the existing k6 service may change. Check the entire
+# file in addition to the PR patch; matching image lines elsewhere are insufficient.
+def k6_compose_files($dep):
+  if length != 1 then false
+  else .[0] as $file |
+    ("    image: grafana/k6:" + $dep.prevVersion) as $old |
+    ("    image: grafana/k6:" + $dep.newVersion) as $new |
+    ($base_mod | split("\n")) as $lines |
+    [$lines | to_entries[] | select(.value == "  k6:") | .key] as $services |
+    if ($file.filename == "tests/api-contract/compose.yaml" and
+        $file.previous_filename == null and ($file | complete_patch) and
+        $file.additions == 1 and
+        ($dep.prevVersion | startswith("v") | not) and
+        ($dep.newVersion | startswith("v") | not) and
+        ($services | length) == 1 and
+        $lines[$services[0] + 1] == $old and
+        ([$lines[] | select(. == $old)] | length) == 1) then
+      ($lines | .[$services[0] + 1] = $new | join("\n")) == $head_mod and
+      ($file | changed_lines("-")) == [$old] and
+      ($file | changed_lines("+")) == [$new]
+    else false end
+  end;
 . as $deps | $files[0] as $changed |
 if ($deps | type != "array" or length == 0) or ($changed | type != "array" or length == 0) then false
 elif ($deps | all(.[]; known_dependency and .packageEcosystem == "go_modules" and .directory == "/" and compatible)) then
@@ -79,4 +102,8 @@ elif ($deps | all(.[]; known_dependency and .packageEcosystem == "github_actions
   ($deps | map(.dependencyName) | unique) as $names |
   ($changed | all(.[]; action_file($names))) and
   (($changed | map(changed_lines("+") | map(action_ref) | map(.name)) | add | unique) == $names)
+elif ($deps | length == 1 and all(.[]; known_dependency and
+  .packageEcosystem == "docker_compose" and .directory == "/tests/api-contract" and
+  .dependencyName == "grafana/k6" and compatible)) then
+  $changed | k6_compose_files($deps[0])
 else false end

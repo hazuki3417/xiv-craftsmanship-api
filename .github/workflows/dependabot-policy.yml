@@ -80,8 +80,9 @@ jobs:
             gh api -H 'Accept: application/vnd.github.raw+json' \
               "repos/$GH_REPO/contents/scripts/ci/dependabot-policy.jq?ref=$BASE_SHA" \
               > "$RUNNER_TEMP/dependabot-policy.jq"
-            # Read only data from the PR head. Reconstruct the expected go.mod from
-            # the base and verified metadata, rejecting every other modification.
+            # Read only data from the PR head. Reconstruct the expected manifest
+            # from the base and verified metadata, rejecting every other modification.
+            # Keep the existing jq argument names for older PR workflows.
             : > "$RUNNER_TEMP/dependabot-base.mod"
             : > "$RUNNER_TEMP/dependabot-head.mod"
             if jq -e 'any(.[]; .filename == "go.mod" and .status == "modified")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
@@ -89,6 +90,11 @@ jobs:
                 "repos/$GH_REPO/contents/go.mod?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
               gh api -H 'Accept: application/vnd.github.raw+json' \
                 "repos/$GH_REPO/contents/go.mod?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
+            elif jq -e 'any(.[]; .filename == "tests/api-contract/compose.yaml" and .status == "modified")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GH_REPO/contents/tests/api-contract/compose.yaml?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GH_REPO/contents/tests/api-contract/compose.yaml?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
             fi
             eligible=$(jq -c --slurpfile files "$RUNNER_TEMP/dependabot-files.json" \
               --rawfile base_mod "$RUNNER_TEMP/dependabot-base.mod" \
