@@ -11,6 +11,8 @@ APIはOpenTelemetry Go SDKからOTLP/HTTPでトレースを送信します。Jae
 
 HTTPにはotelmux、PostgreSQLにはotelsqlを使用します。送信するスパン属性を許可リストで限定し、エラーの詳細を除外します。既存のログは変更しません。メトリクス・ログのOTLP送信は対象外です。
 
+Jaeger自身のクエリサービスは計測対象外とします。Docker Composeの起動引数で `extensions.jaeger_query.enable_tracing=false` を設定します。APIから送信されるトレースの収集・検索は維持します。
+
 ## ローカルでJaegerを起動する
 
 初期化済みPostgreSQLが起動している状態で、次のコマンドを実行します。Jaegerはメモリにトレースを保持するため、再起動すると記録は失われます。
