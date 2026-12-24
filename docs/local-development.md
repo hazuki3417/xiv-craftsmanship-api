@@ -8,9 +8,9 @@ Docker Compose v2（`up --wait` 対応版）を使用します。APIリポジト
 | --- | --- |
 | `compose.yaml` | API・DB・Jaegerのローカル開発。ファイル指定なしで使用する |
 | `compose.override.db-local.yaml` | ローカルビルドしたDBイメージへの切替。`compose.yaml` と明示的に組み合わせる |
-| `tests/api-contract/compose.yaml` | API Contract・k6性能テストの共用環境。専用の手順で使用する |
+| `compose.tasks.yaml` | API Contract・k6性能テストの共用タスク環境。`api-test` と `k6` のプロファイルで選択する |
 
-追加設定は自動では読み込まれません。テスト用Composeをローカル開発用のComposeと組み合わせないでください。
+追加設定は自動では読み込まれません。タスク用Composeは全サービスにプロファイルを設定し、プロファイルやサービスを明示しない限り起動されません。ローカル開発用のComposeとは組み合わせないでください。
 
 ## イメージの利用方針
 

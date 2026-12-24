@@ -90,11 +90,11 @@ jobs:
                 "repos/$GH_REPO/contents/go.mod?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
               gh api -H 'Accept: application/vnd.github.raw+json' \
                 "repos/$GH_REPO/contents/go.mod?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
-            elif jq -e 'any(.[]; .filename == "tests/api-contract/compose.yaml" and .status == "modified")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
+            elif jq -e 'any(.[]; .filename == "compose.tasks.yaml" and .status == "modified")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
               gh api -H 'Accept: application/vnd.github.raw+json' \
-                "repos/$GH_REPO/contents/tests/api-contract/compose.yaml?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
+                "repos/$GH_REPO/contents/compose.tasks.yaml?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
               gh api -H 'Accept: application/vnd.github.raw+json' \
-                "repos/$GH_REPO/contents/tests/api-contract/compose.yaml?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
+                "repos/$GH_REPO/contents/compose.tasks.yaml?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
             fi
             eligible=$(jq -c --slurpfile files "$RUNNER_TEMP/dependabot-files.json" \
               --rawfile base_mod "$RUNNER_TEMP/dependabot-base.mod" \

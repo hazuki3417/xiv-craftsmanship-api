@@ -109,13 +109,13 @@ check 'Actions missing patch' false "$actions" "$(action_files | jq -c '.[0].pat
 check 'mixed ecosystems' false "$(jq -cn --argjson a "$go_dep" --argjson b "$actions" '$a+$b')" "$files" "$base_mod" "$head_mod"
 
 # Docker Compose: only the existing k6 image tag may change.
-compose_dep='[{"dependencyName":"grafana/k6","dependencyType":"direct:production","packageEcosystem":"docker_compose","directory":"/tests/api-contract","maintainerChanges":false,"updateType":"version-update:semver-patch","prevVersion":"2.4.0","newVersion":"2.4.1"}]'
+compose_dep='[{"dependencyName":"grafana/k6","dependencyType":"direct:production","packageEcosystem":"docker_compose","directory":"/","maintainerChanges":false,"updateType":"version-update:semver-patch","prevVersion":"2.4.0","newVersion":"2.4.1"}]'
 compose_base=$'services:\n  db:\n    build:\n      context: ./db\n  api:\n    build:\n      context: ./api\n  k6:\n    image: grafana/k6:2.4.0\n    environment:\n      BASE_URL: http://api:8080\n'
 compose_head="${compose_base/2.4.0/2.4.1}"
 compose_files() {
   local old=$1 new=$2 patch
   printf -v patch '@@ -8 +8 @@\n-    image: grafana/k6:%s\n+    image: grafana/k6:%s' "$old" "$new"
-  jq -cn --arg patch "$patch" '[{filename:"tests/api-contract/compose.yaml",status:"modified",additions:1,deletions:1,patch:$patch}]'
+  jq -cn --arg patch "$patch" '[{filename:"compose.tasks.yaml",status:"modified",additions:1,deletions:1,patch:$patch}]'
 }
 cf=$(compose_files 2.4.0 2.4.1)
 check 'k6 patch' true "$compose_dep" "$cf" "$compose_base" "$compose_head"
@@ -135,7 +135,9 @@ check 'k6 wrong ecosystem' false "$(jq -c '.[0].packageEcosystem="docker"' <<< "
 check 'k6 different dependency' false "$(jq -c '.[0].dependencyName="other/image"' <<< "$compose_dep")" "$cf" "$compose_base" "$compose_head"
 check 'k6 duplicate metadata' false "$(jq -c '. + .' <<< "$compose_dep")" "$cf" "$compose_base" "$compose_head"
 check 'k6 mixed metadata' false "$(jq -cn --argjson a "$compose_dep" --argjson b "$go_dep" '$a+$b')" "$cf" "$compose_base" "$compose_head"
+check 'k6 old directory' false "$(jq -c '.[0].directory="/tests/api-contract"' <<< "$compose_dep")" "$cf" "$compose_base" "$compose_head"
 check 'k6 wrong filename' false "$compose_dep" "$(jq -c '.[0].filename="compose.yaml"' <<< "$cf")" "$compose_base" "$compose_head"
+check 'k6 old filename' false "$compose_dep" "$(jq -c '.[0].filename="tests/api-contract/compose.yaml"' <<< "$cf")" "$compose_base" "$compose_head"
 check 'k6 extra file' false "$compose_dep" "$(jq -c '. + [{filename:"tests/api-contract/contract.test.js",status:"modified"}]' <<< "$cf")" "$compose_base" "$compose_head"
 check 'k6 renamed file' false "$compose_dep" "$(jq -c '.[0] |= (.status="renamed" | .previous_filename="other.yaml")' <<< "$cf")" "$compose_base" "$compose_head"
 check 'k6 added file' false "$compose_dep" "$(jq -c '.[0].status="added"' <<< "$cf")" "$compose_base" "$compose_head"

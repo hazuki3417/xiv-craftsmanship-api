@@ -35,7 +35,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker-compose
-    directory: /tests/api-contract
+    directory: /
     allow:
       - dependency-name: grafana/k6
     schedule:

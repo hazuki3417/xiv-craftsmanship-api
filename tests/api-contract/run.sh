@@ -5,6 +5,8 @@ cd "$(dirname "$0")"
 : "${FIXTURE_DB:?Set absolute path to DB checkout}"
 : "${COMPOSE_PROJECT_NAME:?Set unique isolated Compose project name}"
 export API_SOURCE FIXTURE_DB COMPOSE_PROJECT_NAME
+export COMPOSE_FILE="$(cd ../.. && pwd)/compose.tasks.yaml"
+export COMPOSE_PROFILES=api-test,k6
 python3 - "$API_SOURCE" "$FIXTURE_DB" <<'PY'
 import json, subprocess, sys, hashlib
 from pathlib import Path

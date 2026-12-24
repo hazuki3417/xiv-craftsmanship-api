@@ -31,9 +31,9 @@ jobs:
       SUBJECT_SHA: ${{ inputs.api_commit || github.sha }}
       API_SOURCE: ${{ github.workspace }}/api-source
       FIXTURE_DB: ${{ github.workspace }}/fixture-db
-      COMPOSE_FILE: ${{ github.workspace }}/measurement/tests/api-contract/compose.yaml
+      COMPOSE_FILE: ${{ github.workspace }}/measurement/compose.tasks.yaml
       COMPOSE_PROJECT_NAME: api-performance-${{ github.run_id }}-${{ github.run_attempt }}
-      COMPOSE_PROFILES: test
+      COMPOSE_PROFILES: api-test,k6
       RESULTS: ${{ github.workspace }}/measurement-results
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
