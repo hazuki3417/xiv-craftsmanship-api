@@ -4,7 +4,7 @@ services:
   db:
     profiles: ["api-test"]
     build:
-      context: ${FIXTURE_DB:?Set FIXTURE_DB}
+      context: ${FIXTURE_DB:-}
       dockerfile: docker/develop/xiv-craftsmanship-db/Dockerfile
     environment:
       POSTGRES_USER: example
@@ -18,7 +18,7 @@ services:
   api:
     profiles: ["api-test"]
     build:
-      context: ${API_SOURCE:?Set API_SOURCE}
+      context: ${API_SOURCE:-}
       dockerfile: docker/xiv-craftsmanship-api/Dockerfile
     environment:
       STAGE: development
