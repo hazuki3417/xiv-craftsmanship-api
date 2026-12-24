@@ -46,7 +46,7 @@ Goは既定で `localhost:5432` のPostgreSQLに接続します（ユーザー�
 DBリポジトリのルートで、変更したソースとseedからビルドします。起動する必要はありません。
 
 ```sh
-docker compose -f compose.local.yaml build xiv-craftsmanship-db
+docker compose build xiv-craftsmanship-db
 ```
 
 APIリポジトリに戻り、次のコマンドでローカルDBイメージへ切り替えます。
