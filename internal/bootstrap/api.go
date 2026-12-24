@@ -27,7 +27,7 @@ func NewAPI(ctx context.Context) (*API, func(), error) {
 	var provider trace.TracerProvider
 	shutdownTracing := func() {}
 	if !env.OTelSDKDisabled {
-		tp, err := observability.NewTracing(ctx, config.ServiceName)
+		tp, err := observability.NewTracing(ctx, config.ServiceName, env.Stage)
 		if err != nil {
 			logger.Sync()
 			return nil, nil, fmt.Errorf("initialize tracing: %w", err)

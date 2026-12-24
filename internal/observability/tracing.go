@@ -15,11 +15,8 @@ import (
 )
 
 // NewTracing uses the standard OTLP/HTTP environment variables for export.
-func NewTracing(ctx context.Context, serviceName string) (*sdktrace.TracerProvider, error) {
-	res, err := resource.New(ctx,
-		resource.WithAttributes(attribute.String("service.name", serviceName)),
-		resource.WithFromEnv(),
-	)
+func NewTracing(ctx context.Context, serviceName, stage string) (*sdktrace.TracerProvider, error) {
+	res, err := newTraceResource(ctx, serviceName, stage)
 	if err != nil {
 		return nil, err
 	}
@@ -31,6 +28,19 @@ func NewTracing(ctx context.Context, serviceName string) (*sdktrace.TracerProvid
 		sdktrace.WithResource(res),
 		sdktrace.WithBatcher(filteredExporter{exporter}),
 	), nil
+}
+
+func newTraceResource(ctx context.Context, serviceName, stage string) (*resource.Resource, error) {
+	return resource.New(ctx,
+		resource.WithAttributes(
+			attribute.String("service.name", serviceName),
+			attribute.String("deployment.environment.name", stage),
+		),
+		resource.WithTelemetrySDK(),
+		resource.WithProcessRuntimeName(),
+		resource.WithProcessRuntimeVersion(),
+		resource.WithFromEnv(),
+	)
 }
 
 func InstrumentHTTP(router *mux.Router, provider trace.TracerProvider, serviceName string) {
@@ -71,7 +81,10 @@ func (s filteredSpan) Attributes() []attribute.KeyValue {
 		switch string(attr.Key) {
 		case "http.request.method", "http.method", "http.route",
 			"http.response.status_code", "http.status_code",
-			"db.system.name", "db.system", "db.operation.name", "db.operation":
+			"http.request.body.size", "http.response.body.size",
+			"network.protocol.version", "url.scheme", "error.type",
+			"db.system.name", "db.system", "db.operation.name", "db.operation",
+			"db.response.status_code":
 			attrs = append(attrs, attr)
 		}
 	}
