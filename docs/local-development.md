@@ -6,24 +6,23 @@ Docker Compose v2（`up --wait` 対応版）を使用します。APIリポジト
 
 | 設定ファイル | 用途 |
 | --- | --- |
-| `compose.yaml` | API・DB・Jaegerのローカル開発。ファイル指定なしで使用する |
-| `compose.override.db-local.yaml` | ローカルビルドしたDBイメージへの切替。`compose.yaml` と明示的に組み合わせる |
-| `compose.tasks.yaml` | API Contract・k6性能テストの共用タスク環境。`api-test` と `k6` のプロファイルで選択する |
+| `compose.yaml` | GHCRのAPI・DBイメージとJaegerを使用する基本構成 |
+| `compose.override.yaml` | 自動適用されるローカル開発用設定。APIのイメージを `local` に変更してビルドする |
+| `compose.tasks.yaml` | API Contract・k6性能テストの共用タスク環境。ファイルとプロファイルを明示する |
 
-追加設定は自動では読み込まれません。タスク用Composeは全サービスにプロファイルを設定し、プロファイルやサービスを明示しない限り起動されません。ローカル開発用のComposeとは組み合わせないでください。
+通常のローカル開発はファイルを指定せず、Composeに基本構成とoverrideを読み込ませます。公開済みイメージのみで起動する場合は `docker compose -f compose.yaml up -d --wait --wait-timeout 720` を使用します。
 
 ## イメージの利用方針
 
-| サービス | 使用イメージ | 取得方法 |
+| サービス | 通常のローカル起動 | 基本構成のみ（GHCR） |
 | --- | --- | --- |
-| API | `xiv-craftsmanship-api:local` | 現在のチェックアウトからビルド。GHCRから取得しない |
-| DB | `ghcr.io/hazuki3417/xiv-craftsmanship-db:develop` | 公開済みの開発用イメージ。未取得時はpull |
-| Jaeger | `jaegertracing/jaeger:2.23.0` | 指定バージョンを未取得時にpull |
-| 変更したDB | `xiv-craftsmanship-db:local` | DBリポジトリでビルドし、明示的に切り替える。pullしない |
+| API | `xiv-craftsmanship-api:local`（ソースからビルド、pullしない） | `ghcr.io/hazuki3417/xiv-craftsmanship-api:develop` |
+| DB | `ghcr.io/hazuki3417/xiv-craftsmanship-db:develop`（未取得時のみpull） | 同じGHCRイメージを毎回pull |
+| Jaeger | `jaegertracing/jaeger:2.23.0` | 同じ公開済みイメージ |
 
-`develop` は最後にGHCRへ公開された開発用イメージを指し、developブランチの最新コミットと一致するとは限りません。既に取得した依存イメージは再利用されます。公開済みDBを更新する場合は `docker compose pull --policy always xiv-craftsmanship-db` を実行します。同じリビジョンでの再現が必要な場合は、公開済みの40桁のコミットSHAを `DB_TAG` に指定します。未公開のローカル変更はGHCRのタグでは確認できません。
+`develop` は最後にGHCRへ公開された開発用イメージを指し、developブランチの最新コミットと一致するとは限りません。公開済みDBを更新する場合は `docker compose pull --policy always xiv-craftsmanship-db` を実行します。同一リビジョンでの再現が必要な場合は、公開済みのコミットSHAを `DB_TAG` または `API_TAG`（基本構成のみで起動する場合）に指定します。
 
-既存のWeb側3層結合テストは公開済みGHCRイメージで検証し、API Contract・k6性能テストはそれぞれの専用環境で実行します。このComposeはそれらの計測や判定には使用しません。
+既存のWeb側3層結合テストは公開済みGHCRイメージで検証し、API Contract・k6性能テストはそれぞれの専用環境で実行します。ローカル開発用のoverrideはそれらの計測・判定に読み込ませません。
 
 ## Docker Composeから起動する
 
@@ -51,22 +50,30 @@ OTEL_SDK_DISABLED=false OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 devbox
 
 Goは既定で `localhost:5432` のPostgreSQLに接続します（ユーザー・パスワード・DB名はすべて `example`）。既存の環境変数や `.env` で接続先を変更している場合は確認してください。Devboxでのトレース収集が不要な場合はOTELの環境変数を指定せずに起動します。
 
-## DBのローカル変更を組み合わせる
+## DBも変更した場合
 
-DBリポジトリのルートで、変更したソースとseedからビルドします。起動する必要はありません。
+通常は公開済みDBを使用するため、DBリポジトリのチェックアウトや事前ビルドは不要です。DBも同時に変更したときだけ、DBリポジトリでローカルイメージをビルドします。
 
 ```sh
 docker compose build xiv-craftsmanship-db
 ```
 
-APIリポジトリに戻り、次のコマンドでローカルDBイメージへ切り替えます。
+APIリポジトリで、ローカルの追加設定ファイルを用意してDBイメージだけを上書きできます（この追加設定はGitにコミットしません。`compose.local.yaml` はGitの管理対象外です）。以下は例です。
 
-```sh
-docker compose -f compose.yaml -f compose.override.db-local.yaml config --images
-docker compose -f compose.yaml -f compose.override.db-local.yaml up -d --build --wait --wait-timeout 720
+```yaml
+services:
+  xiv-craftsmanship-db:
+    image: xiv-craftsmanship-db:local
+    pull_policy: never
 ```
 
-DBイメージを変更する前に、次の「停止とDBの再初期化」の手順で既存のDBボリュームを削除してください。これにより古いseedが再利用されません。DevboxでAPIを実行する場合も同じファイル指定でDBとJaegerのみを起動します。GHCRのDBへ戻す場合は再初期化後に追加の `-f` 指定を外します。
+DBイメージを変更する前に、必要なデータを退避し、次の「停止とDBの再初期化」の手順で既存のDBボリュームを削除してください。追加設定を例えば `compose.local.yaml` として用意した場合は次のように明示して起動します。
+
+```sh
+docker compose -f compose.yaml -f compose.override.yaml -f compose.local.yaml up -d --build --wait --wait-timeout 720
+```
+
+通常のローカル開発には追加設定は不要です。DBイメージをGHCRに戻す場合は再初期化し、通常どおり `docker compose up -d --wait` を実行します。
 
 ## 疎通確認
 
@@ -115,4 +122,4 @@ docker compose stop
 docker compose down -v
 ```
 
-**この操作ではこのComposeプロジェクトのDBデータが削除されます。** 外部DBや他のComposeプロジェクトのデータは対象外です。ローカルDB用の追加ファイルを指定して起動した場合は、停止・削除時も同じ `-f` 指定を使用してください。Jaegerのトレースはメモリに保持されるため、Jaegerの終了時に失われます。
+**この操作ではこのComposeプロジェクトのDBデータが削除されます。** 外部DBや他のComposeプロジェクトのデータは対象外です。追加ファイルを指定して起動した場合は、停止・削除時も同じ `-f` 指定を使用してください。Jaegerのトレースはメモリに保持されるため、Jaegerの終了時に失われます。

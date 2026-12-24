@@ -51,16 +51,15 @@ k6の標準ThresholdsでHTTP失敗0、チェック成功率100%、dropped_iterat
 ```bash
 export API_SOURCE=/absolute/path/to/api-under-test
 export FIXTURE_DB=/absolute/path/to/fixed-db
-export COMPOSE_FILE="$PWD/compose.tasks.yaml"
+export TASK_COMPOSE_FILE="$PWD/compose.tasks.yaml"
 export COMPOSE_PROJECT_NAME=api-performance-local-001
-export COMPOSE_PROFILES=api-test,k6
 RESULTS=/absolute/path/to/new-measurement-results
 mkdir "$RESULTS"
 
-docker compose pull k6
-docker compose up -d --build --wait --wait-timeout 480 db api
+docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 pull k6
+docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 up -d --build --wait --wait-timeout 480 db api
 
-docker compose run --no-deps -T --pull never \
+docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-deps -T --pull never \
   --user "$(id -u):$(id -g)" \
   --volume "$PWD/tests/api-performance:/performance:ro" \
   --volume "$RESULTS:/results" \
@@ -70,7 +69,7 @@ docker compose run --no-deps -T --pull never \
 
 性能テストを実行するときは `-e MODE=test` に変更する。
 
-ローカルではリソースが残るため、利用者がほかの用途に使用していないことを確認したうえで必要に応じて `docker compose down --volumes --remove-orphans` を実行する。この手順ではCIと同じメタデータを自動生成しない。比較に用いる標準の計測はGitHub Actionsから実行する。
+ローカルではリソースが残るため、利用者がほかの用途に使用していないことを確認したうえで必要に応じて `docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 down --volumes --remove-orphans` を実行する。この手順ではCIと同じメタデータを自動生成しない。比較に用いる標準の計測はGitHub Actionsから実行する。
 
 ## 成果物
 

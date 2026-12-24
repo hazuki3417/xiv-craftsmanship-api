@@ -1,7 +1,8 @@
+# Base configuration: run the published application images.
 services:
   xiv-craftsmanship-db:
     image: ghcr.io/hazuki3417/xiv-craftsmanship-db:${DB_TAG:-develop}
-    pull_policy: missing
+    pull_policy: always
     environment:
       POSTGRES_USER: example
       POSTGRES_PASSWORD: example
@@ -29,11 +30,8 @@ services:
       - xiv-craftsmanship-api-network
 
   api:
-    image: xiv-craftsmanship-api:local
-    pull_policy: never
-    build:
-      context: .
-      dockerfile: docker/xiv-craftsmanship-api/Dockerfile
+    image: ghcr.io/hazuki3417/xiv-craftsmanship-api:${API_TAG:-develop}
+    pull_policy: always
     environment:
       STAGE: development
       PORT: "8080"
