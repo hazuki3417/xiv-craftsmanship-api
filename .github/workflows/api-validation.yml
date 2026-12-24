@@ -25,7 +25,7 @@ jobs:
       - name: Validate local Compose configurations
         run: |
           docker compose config --quiet
-          docker compose -f docker-compose.yml -f compose.local-db.yaml config --quiet
+          docker compose -f compose.yaml -f compose.override.db-local.yaml config --quiet
       - name: Docker build
         run: |
           docker compose build api

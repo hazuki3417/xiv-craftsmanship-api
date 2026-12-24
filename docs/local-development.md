@@ -2,6 +2,16 @@
 
 Docker Compose v2（`up --wait` 対応版）を使用します。APIリポジトリのルートでコマンドを実行します。
 
+## Composeファイルの用途
+
+| 設定ファイル | 用途 |
+| --- | --- |
+| `compose.yaml` | API・DB・Jaegerのローカル開発。ファイル指定なしで使用する |
+| `compose.override.db-local.yaml` | ローカルビルドしたDBイメージへの切替。`compose.yaml` と明示的に組み合わせる |
+| `tests/api-contract/compose.yaml` | API Contract・k6性能テストの共用環境。専用の手順で使用する |
+
+追加設定は自動では読み込まれません。テスト用Composeをローカル開発用のComposeと組み合わせないでください。
+
 ## イメージの利用方針
 
 | サービス | 使用イメージ | 取得方法 |
@@ -52,8 +62,8 @@ docker compose build xiv-craftsmanship-db
 APIリポジトリに戻り、次のコマンドでローカルDBイメージへ切り替えます。
 
 ```sh
-docker compose -f docker-compose.yml -f compose.local-db.yaml config --images
-docker compose -f docker-compose.yml -f compose.local-db.yaml up -d --build --wait --wait-timeout 720
+docker compose -f compose.yaml -f compose.override.db-local.yaml config --images
+docker compose -f compose.yaml -f compose.override.db-local.yaml up -d --build --wait --wait-timeout 720
 ```
 
 DBイメージを変更する前に、次の「停止とDBの再初期化」の手順で既存のDBボリュームを削除してください。これにより古いseedが再利用されません。DevboxでAPIを実行する場合も同じファイル指定でDBとJaegerのみを起動します。GHCRのDBへ戻す場合は再初期化後に追加の `-f` 指定を外します。
