@@ -10,9 +10,11 @@ FFXIVの製作品検索と再帰的なレシピ情報を提供する参照専用
 
 Devboxでは `go@1.27` を使用し、実行するパッチバージョンを `devbox.lock` に固定します。`GOTOOLCHAIN=local` により、Devboxで選択されたGo以外のtoolchainをGoコマンドから自動ダウンロードしません。現在のGoバージョンはDevbox環境で1.27.4、CI・Dockerで1.27.5です。パッケージが更新された場合は `devbox update` でロックを再生成し、`devbox run -- go version`、`devbox run -- go test ./...` で確認します。
 
+API・DB・Jaegerの起動、使用するイメージの選択、Webとの接続は[ローカル開発環境の手順](docs/local-development.md)を参照してください。
+
 ## トレース計測
 
-[OpenTelemetryによるローカル計測](docs/observability.md)を参照してください。既定では計測しません。
+[OpenTelemetryによるローカル計測](docs/observability.md)を参照してください。ローカルComposeのAPIでは計測を有効にし、Compose外で直接起動するAPIでは既定で計測しません。
 
 ## 検索・レシピ取得
 

@@ -15,37 +15,24 @@ Jaeger自身のクエリサービスは計測対象外とします。Docker Comp
 
 ## ローカルでJaegerを起動する
 
-ローカル用Docker ComposeではPostgreSQLとJaegerを一緒に起動します。初期化済みPostgreSQLのイメージを用意し、次のコマンドを実行します。Jaegerはメモリにトレースを保持するため、再起動すると記録は失われます。
-
-```sh
-docker compose up -d
-OTEL_SDK_DISABLED=false OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 devbox run -- go run .
-```
-
-DBリポジトリ側で同名のPostgreSQLコンテナを既に起動している場合は、DBを重複起動しないよう `docker compose up -d jaeger` を実行してからAPIを起動します。
+[ローカル開発環境の手順](local-development.md)に従ってAPI・PostgreSQL・Jaegerを起動します。ComposeからAPIを起動するとトレース収集が有効になります。DevboxでAPIを直接起動する場合は `OTEL_SDK_DISABLED=false` と `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` を指定します。
 
 別のターミナルでAPIを呼び出します。
 
 ```sh
-curl --get --data-urlencode 'name=インゴット' http://localhost:8080/craft
+curl --get --data-urlencode 'name=インゴット' http://127.0.0.1:8080/craft
 ```
 
 [Jaeger](http://localhost:16686)でサービス `xiv-craftsmanship-api` を選択し、Find Tracesを実行します。トレースが送信されるまで数秒かかることがあります。`GET /craft` のスパンの下にSQL操作のスパンが記録されます。
 
-APIの終了時はHTTPリクエストの完了を最大10秒待ち、DBを閉じた後、残りのトレースを最大5秒送信します。
-
-PostgreSQLとJaegerを停止する場合は次のコマンドを実行します。DBリポジトリ側でPostgreSQLを起動している場合は、DBリポジトリ側で停止します。
-
-```sh
-docker compose stop
-```
+APIの終了時はHTTPリクエストの完了を最大10秒待ち、DBを閉じた後、残りのトレースを最大5秒送信します。Jaegerはメモリにトレースを保持するため、終了すると記録は失われます。
 
 ## 設定
 
 | 環境変数 | 内容 |
 | --- | --- |
-| `OTEL_SDK_DISABLED` | 既定は `true`。 `false` でトレースを有効にする |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP/HTTP送信先（ローカルでは `http://localhost:4318`） |
+| `OTEL_SDK_DISABLED` | アプリケーションの既定は `true`。`false` でトレースを有効にする（ローカルComposeでは `false`） |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP/HTTP送信先（ホストでは `http://127.0.0.1:4318`、Compose内では `http://jaeger:4318`） |
 | `OTEL_SERVICE_NAME` | サービス名。既定は `xiv-craftsmanship-api` |
 
 トレースを無効にするとHTTPミドルウェア・DBの計測ラッパー・Exporterは初期化されません。既存のContract・Performanceテストは無効のまま実行します。接続先やサンプリングの変更は[OpenTelemetryのSDK環境変数](https://opentelemetry.io/docs/specs/otel/configuration/sdk-environment-variables/)を参照してください。

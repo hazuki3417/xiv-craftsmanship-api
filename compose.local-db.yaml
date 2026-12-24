@@ -1,0 +1,5 @@
+# Use the image built from the DB repository's local checkout.
+services:
+  xiv-craftsmanship-db:
+    image: xiv-craftsmanship-db:local
+    pull_policy: never
