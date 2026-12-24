@@ -58,7 +58,9 @@ class CleanupTest(unittest.TestCase):
         manifests[digest(1)] = index(5)
         manifests[digest(5)] = index(6)
         manifests[digest(7)] = {**MANIFEST, "subject": {"digest": digest(6)}}
-        rows = cleanup.classify(entries, {digest(10)}, manifests.__getitem__, NOW)
+        report = cleanup.classify(entries, {digest(10)}, manifests.__getitem__, NOW)
+        self.assertEqual(report["scan_status"], "complete")
+        rows = report["versions"]
         by_id = {v["id"]: v for v in rows}
         self.assertEqual({r["id"] for r in rows if r["decision"] == "candidate"}, {8, 13, 20})
         self.assertEqual(by_id[5]["reason"], "referenced-manifest")
@@ -68,21 +70,30 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(by_id[11]["reason"], "retention-period")
 
     def test_recent_untagged_index_protects_old_child(self):
-        rows = cleanup.classify(
+        report = cleanup.classify(
             [version(1, days=2), version(2)],
             set(),
             {digest(1): index(2), digest(2): MANIFEST}.__getitem__,
             NOW,
         )
-        self.assertTrue(all(r["decision"] == "keep" for r in rows))
+        self.assertTrue(all(r["decision"] == "keep" for r in report["versions"]))
 
     def test_unknown_manifest_fails_closed(self):
-        with self.assertRaises(ValueError):
-            cleanup.classify([version(1)], set(), lambda _: {"mediaType": "unknown"}, NOW)
+        report = cleanup.classify([version(1)], set(), lambda _: {"mediaType": "unknown"}, NOW)
+        self.assertEqual(report["scan_status"], "blocked")
+        self.assertEqual(report["versions"][0]["decision"], "blocked")
+        self.assertEqual(report["manifest_errors"][0]["digest"], digest(1))
 
     def test_missing_child_fails_closed(self):
-        with self.assertRaises(KeyError):
-            cleanup.classify([version(1, tags=["latest"])], set(), {digest(1): index(2)}.__getitem__, NOW)
+        report = cleanup.classify(
+            [version(1, tags=["latest"]), version(3)],
+            set(),
+            {digest(1): index(2), digest(3): MANIFEST}.__getitem__,
+            NOW,
+        )
+        self.assertEqual(report["scan_status"], "blocked")
+        self.assertEqual({r["decision"] for r in report["versions"]}, {"keep", "blocked"})
+        self.assertEqual(report["manifest_errors"][0]["digest"], digest(2))
 
     def test_release_digest_extraction(self):
         image = "ghcr.io/owner/package"

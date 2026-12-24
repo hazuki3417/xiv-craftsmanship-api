@@ -73,35 +73,41 @@ def manifest_graph(digests, inspect):
     edges = defaultdict(set)
     pending = set(digests)
     visited = set()
+    blockers = []
     while pending:
-        digest = pending.pop()
+        digest = min(pending)
+        pending.remove(digest)
         if digest in visited:
             continue
-        manifest = inspect(digest)
-        media_type = manifest.get("mediaType")
-        if media_type not in INDEX_TYPES | MANIFEST_TYPES:
-            raise ValueError(f"Unrecognized manifest media type at {digest}: {media_type}")
         visited.add(digest)
-        if media_type in INDEX_TYPES:
-            descriptors = manifest["manifests"]
-            if not isinstance(descriptors, list) or not descriptors:
-                raise ValueError(f"Invalid index at {digest}")
-            for descriptor in descriptors:
-                child = descriptor["digest"]
-                if not DIGEST.fullmatch(child):
-                    raise ValueError(f"Invalid child digest at {digest}")
-                edges[digest].add(child)
-                pending.add(child)
-        if "subject" in manifest:
-            subject = manifest["subject"]["digest"]
-            if not DIGEST.fullmatch(subject):
-                raise ValueError(f"Invalid subject digest at {digest}")
-            # Keep an associated artifact whenever its subject is retained, and
-            # keep the subject whenever the artifact itself is retained.
-            edges[digest].add(subject)
-            edges[subject].add(digest)
-            pending.add(subject)
-    return edges
+        try:
+            manifest = inspect(digest)
+            media_type = manifest.get("mediaType")
+            if media_type not in INDEX_TYPES | MANIFEST_TYPES:
+                raise ValueError(f"Unrecognized manifest media type: {media_type}")
+            if media_type in INDEX_TYPES:
+                descriptors = manifest["manifests"]
+                if not isinstance(descriptors, list) or not descriptors:
+                    raise ValueError("Invalid image index")
+                for descriptor in descriptors:
+                    child = descriptor["digest"]
+                    if not DIGEST.fullmatch(child):
+                        raise ValueError("Invalid child digest")
+                    edges[digest].add(child)
+                    pending.add(child)
+            if "subject" in manifest:
+                subject = manifest["subject"]["digest"]
+                if not DIGEST.fullmatch(subject):
+                    raise ValueError("Invalid subject digest")
+                # Keep an artifact whenever its subject is kept, and vice versa.
+                edges[digest].add(subject)
+                edges[subject].add(digest)
+                pending.add(subject)
+        except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
+            # A partial graph must never authorize deletion. Continue collecting
+            # diagnostics for the inventory report, not deletion candidates.
+            blockers.append({"digest": digest, "error": str(exc)})
+    return edges, blockers
 
 
 def classify(entries, releases, inspect, now, keep_days=30, keep_latest=5):
@@ -129,7 +135,7 @@ def classify(entries, releases, inspect, now, keep_days=30, keep_latest=5):
 
     # Inspect every listed version, including potential orphan manifests. A
     # retained OCI subject can have untagged artifact/referrer manifests.
-    edges = manifest_graph(digests | releases, inspect)
+    edges, blockers = manifest_graph(digests | releases, inspect)
     pending = list(reasons.keys() | releases)
     visited = set()
     while pending:
@@ -142,7 +148,7 @@ def classify(entries, releases, inspect, now, keep_days=30, keep_latest=5):
                 reasons[child] = "referenced-manifest"
             pending.append(child)
 
-    return [
+    rows = [
         {
             "id": v["id"],
             "digest": v["digest"],
@@ -154,16 +160,27 @@ def classify(entries, releases, inspect, now, keep_days=30, keep_latest=5):
         }
         for v in sorted(versions, key=lambda v: (v["created"], v["id"]), reverse=True)
     ]
+    if blockers:
+        for row in rows:
+            if row["decision"] == "candidate":
+                row["preliminary_reason"] = row["reason"]
+                row["decision"] = "blocked"
+                row["reason"] = "manifest-scan-incomplete"
+    return {"scan_status": "blocked" if blockers else "complete", "manifest_errors": blockers, "versions": rows}
 
 
-def print_summary(package, results):
+def print_summary(package, report):
+    results = report["versions"]
     counts = Counter(row["reason"] for row in results)
     lines = [
         f"## GHCR Dry Run: {package}",
         "",
+        f"- Scan status: {report['scan_status']}",
         f"- Total: {len(results)}",
         f"- Keep: {sum(row['decision'] == 'keep' for row in results)}",
         f"- Candidates: {sum(row['decision'] == 'candidate' for row in results)}",
+        f"- Blocked: {sum(row['decision'] == 'blocked' for row in results)}",
+        f"- Manifest errors: {len(report['manifest_errors'])}",
         "- No package versions were deleted.",
         "",
         "| Reason | Count |",
@@ -177,6 +194,11 @@ def print_summary(package, results):
         if row["decision"] == "candidate":
             # Only validated SHA tags or an empty list may be candidates.
             lines.append(f"| {row['id']} | `{row['digest']}` | {', '.join(row['tags']) or '(none)'} | {row['reason']} |")
+    if report["manifest_errors"]:
+        lines.extend(["", "**Deletion blocked: manifest graph is incomplete.**", "", "| Unresolved digest | Listed version ID |", "| --- | --- |"])
+        version_ids = {row["digest"]: row["id"] for row in results}
+        for error in report["manifest_errors"]:
+            lines.append(f"| `{error['digest']}` | {version_ids.get(error['digest'], '(not listed)')} |")
     summary = "\n".join(lines) + "\n"
     print(summary)
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
