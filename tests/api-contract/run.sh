@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 : "${FIXTURE_DB:?Set absolute path to DB checkout}"
 : "${COMPOSE_PROJECT_NAME:?Set unique isolated Compose project name}"
 export API_SOURCE FIXTURE_DB COMPOSE_PROJECT_NAME
+compose=(docker compose -f "$(cd ../.. && pwd)/compose.tasks.yaml" --profile api-test --profile k6)
 python3 - "$API_SOURCE" "$FIXTURE_DB" <<'PY'
 import json, subprocess, sys, hashlib
 from pathlib import Path
@@ -23,14 +24,14 @@ PY
 cleanup() {
   rc=$?
   trap - EXIT
-  docker compose logs --no-color || true
-  docker compose down --volumes --remove-orphans || rc=1
+  "${compose[@]}" logs --no-color || true
+  "${compose[@]}" down --volumes --remove-orphans || rc=1
   exit "$rc"
 }
 trap cleanup EXIT
-docker compose up -d --build --wait --wait-timeout 480 db api
+"${compose[@]}" up -d --build --wait --wait-timeout 480 db api
 result=0
-docker compose run --rm --no-deps -e TEST_PHASE=normal k6 run /tests/contract.test.js || result=1
-docker compose stop db
-docker compose run --rm --no-deps -e TEST_PHASE=db-down k6 run /tests/contract.test.js || result=1
+"${compose[@]}" run --rm --no-deps -e TEST_PHASE=normal k6 run /tests/contract.test.js || result=1
+"${compose[@]}" stop db
+"${compose[@]}" run --rm --no-deps -e TEST_PHASE=db-down k6 run /tests/contract.test.js || result=1
 exit "$result"

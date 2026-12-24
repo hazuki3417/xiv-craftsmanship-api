@@ -1,0 +1,11 @@
+# Automatically applied for local development.
+services:
+  api:
+    image: xiv-craftsmanship-api:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: docker/xiv-craftsmanship-api/Dockerfile
+  xiv-craftsmanship-db:
+    # Reuse the published dependency unless the developer explicitly switches it.
+    pull_policy: missing

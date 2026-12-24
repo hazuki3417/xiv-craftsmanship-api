@@ -24,4 +24,8 @@ jobs:
           API_SOURCE: ${{ github.workspace }}/api-source
           FIXTURE_DB: ${{ github.workspace }}/fixture-db
           COMPOSE_PROJECT_NAME: contract-${{ github.run_id }}-${{ github.run_attempt }}
-        run: bash api-source/tests/api-contract/run.sh
+        shell: bash
+        run: |
+          docker compose -f api-source/compose.tasks.yaml --profile '*' config --format json |
+            jq -e '.services | (length > 0) and all(.[]; ((.profiles // []) | length) > 0)' >/dev/null
+          bash api-source/tests/api-contract/run.sh

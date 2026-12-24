@@ -4,11 +4,11 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
-k6_ref=$(docker compose config --format json | jq -er '.services.k6.image')
+k6_ref=$(docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 config --format json | jq -er '.services.k6.image')
 k6_image=$(docker image inspect "$k6_ref" | jq -ce '.[0] | {id: .Id, repo_digests: .RepoDigests}')
-k6_version=$(docker compose run --no-deps -T --pull never k6 version)
-api_image=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q api)")
-db_image=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q db)")
+k6_version=$(docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-deps -T --pull never k6 version)
+api_image=$(docker inspect --format '{{.Image}}' "$(docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 ps -q api)")
+db_image=$(docker inspect --format '{{.Image}}' "$(docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 ps -q db)")
 docker_info=$(docker info --format '{"cpus":{{.NCPU}},"memory_bytes":{{.MemTotal}},"os":{{json .OperatingSystem}},"architecture":{{json .Architecture}},"server_version":{{json .ServerVersion}}}')
 fixture_sha=$(sha256sum "$script_dir/../api-contract/fixtures/responses.json" | cut -d ' ' -f 1)
 jq -n \

@@ -1,11 +1,11 @@
 # API contract regression tests
 
-Refs #14. This is a black-box HTTP/JSON regression suite using the k6 version pinned in [compose.yaml](compose.yaml).
+Refs #14. This is a black-box HTTP/JSON regression suite using the k6 version pinned in [compose.tasks.yaml](../../compose.tasks.yaml).
 No Go implementation code or search/tree algorithms are imported into the tests.
 
 ## Run locally
 
-Docker Compose v2 and Python 3 are required. Check out the fixed DB revision in a separate directory outside the API checkout. Use a unique Compose project; the script stops its DB and deletes its volumes on exit.
+Docker Compose v2 and Python 3 are required. Check out the fixed DB revision in a separate directory outside the API checkout. The runner explicitly selects the task file and the `api-test` and `k6` profiles. Use a unique Compose project; the script stops its DB and deletes its volumes on exit.
 
 ```sh
 API_SOURCE=/absolute/path/to/api-under-test \

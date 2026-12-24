@@ -81,7 +81,7 @@ def k6_compose_files($dep):
     ("    image: grafana/k6:" + $dep.newVersion) as $new |
     ($base_mod | split("\n")) as $lines |
     [$lines | to_entries[] | select(.value == "  k6:") | .key] as $services |
-    if ($file.filename == "tests/api-contract/compose.yaml" and
+    if ($file.filename == "compose.tasks.yaml" and
         $file.previous_filename == null and ($file | complete_patch) and
         $file.additions == 1 and
         ($dep.prevVersion | startswith("v") | not) and
@@ -103,7 +103,7 @@ elif ($deps | all(.[]; known_dependency and .packageEcosystem == "github_actions
   ($changed | all(.[]; action_file($names))) and
   (($changed | map(changed_lines("+") | map(action_ref) | map(.name)) | add | unique) == $names)
 elif ($deps | length == 1 and all(.[]; known_dependency and
-  .packageEcosystem == "docker_compose" and .directory == "/tests/api-contract" and
+  .packageEcosystem == "docker_compose" and .directory == "/" and
   .dependencyName == "grafana/k6" and compatible)) then
   $changed | k6_compose_files($deps[0])
 else false end

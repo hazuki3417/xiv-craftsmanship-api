@@ -1,7 +1,10 @@
+# Shared task environment for API Contract and k6 performance tests.
+name: xiv-craftsmanship-api-tasks
 services:
   db:
+    profiles: ["api-test"]
     build:
-      context: ${FIXTURE_DB:?Set FIXTURE_DB}
+      context: ${FIXTURE_DB:-}
       dockerfile: docker/develop/xiv-craftsmanship-db/Dockerfile
     environment:
       POSTGRES_USER: example
@@ -13,8 +16,9 @@ services:
       timeout: 5s
       retries: 180
   api:
+    profiles: ["api-test"]
     build:
-      context: ${API_SOURCE:?Set API_SOURCE}
+      context: ${API_SOURCE:-}
       dockerfile: docker/xiv-craftsmanship-api/Dockerfile
     environment:
       STAGE: development
@@ -38,6 +42,6 @@ services:
     environment:
       BASE_URL: http://api:8080
     volumes:
-      - ./:/tests:ro
+      - ./tests/api-contract:/tests:ro
     working_dir: /tests
-    profiles: ["test"]
+    profiles: ["k6"]

@@ -12,7 +12,7 @@ Refs #54, #57. APIの実装変更前後のHTTP性能を比較するため、k6�
 | target | all（既定）、search、recipe |
 | api_commit | 評価対象APIの完全な40桁の小文字コミットSHA。未指定時はWorkflow起動時のSHA |
 
-計測側はWorkflow起動時のSHA、評価対象APIは指定されたSHAに固定する。APIは対象ソースからビルドし、公開済みAPIイメージは使わない。DBは [baseline.json](../api-contract/baseline.json) の固定SHA、k6は [共用Compose](../api-contract/compose.yaml) のイメージタグを使用する。過去の対象APIが起動できない場合に別のコミットへ切り替えない。
+計測側はWorkflow起動時のSHA、評価対象APIは指定されたSHAに固定する。APIは対象ソースからビルドし、公開済みAPIイメージは使わない。DBは [baseline.json](../api-contract/baseline.json) の固定SHA、k6は [共用Compose](../../compose.tasks.yaml) のイメージタグを使用する。過去の対象APIが起動できない場合に別のコミットへ切り替えない。
 
 WorkflowのStepでCheckout・Docker Composeの起動（healthcheckを含む）・メタデータ記録・k6 CLIの実行・成果物保存を行う。メタデータの収集とJSON生成は [collect-metadata.sh](collect-metadata.sh) に分け、WorkflowのStepから呼び出して標準出力を `metadata.json` に保存する。計測スクリプトによるコンテナ制御や生データの独自検証は設けない。GitHub-hosted Runnerはジョブ終了後に破棄されるため、Workflowではイメージ、コンテナ、ボリュームを明示的に削除しない。self-hosted Runnerへの変更時はリソース管理を再検討する。
 
@@ -51,16 +51,15 @@ k6の標準ThresholdsでHTTP失敗0、チェック成功率100%、dropped_iterat
 ```bash
 export API_SOURCE=/absolute/path/to/api-under-test
 export FIXTURE_DB=/absolute/path/to/fixed-db
-export COMPOSE_FILE="$PWD/tests/api-contract/compose.yaml"
+export TASK_COMPOSE_FILE="$PWD/compose.tasks.yaml"
 export COMPOSE_PROJECT_NAME=api-performance-local-001
-export COMPOSE_PROFILES=test
 RESULTS=/absolute/path/to/new-measurement-results
 mkdir "$RESULTS"
 
-docker compose pull k6
-docker compose up -d --build --wait --wait-timeout 480 db api
+docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 pull k6
+docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 up -d --build --wait --wait-timeout 480 db api
 
-docker compose run --no-deps -T --pull never \
+docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-deps -T --pull never \
   --user "$(id -u):$(id -g)" \
   --volume "$PWD/tests/api-performance:/performance:ro" \
   --volume "$RESULTS:/results" \
@@ -70,7 +69,7 @@ docker compose run --no-deps -T --pull never \
 
 性能テストを実行するときは `-e MODE=test` に変更する。
 
-ローカルではリソースが残るため、利用者がほかの用途に使用していないことを確認したうえで必要に応じて `docker compose down --volumes --remove-orphans` を実行する。この手順ではCIと同じメタデータを自動生成しない。比較に用いる標準の計測はGitHub Actionsから実行する。
+ローカルではリソースが残るため、利用者がほかの用途に使用していないことを確認したうえで必要に応じて `docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 down --volumes --remove-orphans` を実行する。この手順ではCIと同じメタデータを自動生成しない。比較に用いる標準の計測はGitHub Actionsから実行する。
 
 ## 成果物
 

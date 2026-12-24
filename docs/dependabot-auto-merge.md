@@ -18,7 +18,7 @@ develop向け、同一リポジトリ、Dependabot作成、draftでないPRを�
 - Go: ルートの `go.mod` と、必要に応じて `go.sum` の修正だけを許可する。ベースとHEADの `go.mod` を取得し、メタデータに一致する既存の直接依存のバージョンだけを置き換えた内容がHEADおよびPRの差分と一致することを確認する。モジュール名、追加・削除、間接依存、`go`、`toolchain`、`module`、`replace`、`exclude`、`retract`、その他の行を変更すると対象外になる。特殊な書式などでバージョンを特定できない場合も手動とする。公式メタデータと実際のバージョンで `v` の有無が異なる場合は比較時に揃える。既存の `go.sum` 内のチェックサム変更はすべてを独自監査せず、Go依存の検査とCIに委ねる。ベース更新との競合でファイル内容を照合できない場合はDependabotにrebaseを依頼する。
 - GitHub Actions: WorkflowやComposite Action内の `uses:` のAction名を維持した完全なSHAの更新に限定する。新しいActionの追加、設定、入力、権限の変更は手動とする。判定に使う `dependabot/fetch-metadata` と `dependabot-policy.yml` 自身の更新は手動とし、更新された判定Actionの実行前に除外する。
 - Docker: ベースイメージの変更は引き続き手動マージとする。
-- Docker Compose: `/tests/api-contract` の `grafana/k6` の単一依存更新に限定する。`tests/api-contract/compose.yaml` の既存 `k6` サービスの `image: grafana/k6:<version>` の数値タグだけをメタデータに従って置き換えた内容がHEADおよびPR差分と一致することを確認する。ファイル追加・削除・改名、他の設定やイメージの変更、複数依存、タグ以外の変更、判定不能な場合は手動マージとする。
+- Docker Compose: リポジトリルートの `grafana/k6` の単一依存更新に限定する。`compose.tasks.yaml` の既存 `k6` サービスの `image: grafana/k6:<version>` の数値タグだけをメタデータに従って置き換えた内容がHEADおよびPR差分と一致することを確認する。ファイル追加・削除・改名、他の設定やイメージの変更、複数依存、タグ以外の変更、判定不能な場合は手動マージとする。
 
 既存のQuality Gate（Go、固定データによる結合検査、API契約、OpenAPI、コンテナビルド、Workflow検証）とCodeQLで検査する。OSS内部の安全性や本番環境の全互換性を保証するものではない。リリース・デプロイの起動条件は変更しない。
 
