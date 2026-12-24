@@ -11,14 +11,18 @@ APIはOpenTelemetry Go SDKからOTLP/HTTPでトレースを送信します。Jae
 
 HTTPにはotelmux、PostgreSQLにはotelsqlを使用します。送信するスパン属性を許可リストで限定し、エラーの詳細を除外します。既存のログは変更しません。メトリクス・ログのOTLP送信は対象外です。
 
+Jaeger自身のクエリサービスは計測対象外とします。Docker Composeの起動引数で `extensions.jaeger_query.enable_tracing=false` を設定します。APIから送信されるトレースの収集・検索は維持します。
+
 ## ローカルでJaegerを起動する
 
-初期化済みPostgreSQLが起動している状態で、次のコマンドを実行します。Jaegerはメモリにトレースを保持するため、再起動すると記録は失われます。
+ローカル用Docker ComposeではPostgreSQLとJaegerを一緒に起動します。初期化済みPostgreSQLのイメージを用意し、次のコマンドを実行します。Jaegerはメモリにトレースを保持するため、再起動すると記録は失われます。
 
 ```sh
-docker compose --profile tracing up -d jaeger
+docker compose up -d
 OTEL_SDK_DISABLED=false OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 devbox run -- go run .
 ```
+
+DBリポジトリ側で同名のPostgreSQLコンテナを既に起動している場合は、DBを重複起動しないよう `docker compose up -d jaeger` を実行してからAPIを起動します。
 
 別のターミナルでAPIを呼び出します。
 
@@ -30,10 +34,10 @@ curl --get --data-urlencode 'name=インゴット' http://localhost:8080/craft
 
 APIの終了時はHTTPリクエストの完了を最大10秒待ち、DBを閉じた後、残りのトレースを最大5秒送信します。
 
-Jaegerの終了は次のコマンドで行います。PostgreSQLは停止されません。
+PostgreSQLとJaegerを停止する場合は次のコマンドを実行します。DBリポジトリ側でPostgreSQLを起動している場合は、DBリポジトリ側で停止します。
 
 ```sh
-docker compose --profile tracing stop jaeger
+docker compose stop
 ```
 
 ## 設定
