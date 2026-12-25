@@ -1,0 +1,110 @@
+name: Automation / OpenAPI Code Generation
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Work branch to generate OpenAPI models for"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'issue_comment' &&
+       github.event.issue.number == 47 &&
+       !github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+       startsWith(github.event.comment.body, '/openapi generate '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      target: ${{ steps.request.outputs.target }}
+      candidate_prefix: ${{ steps.request.outputs.candidate_prefix }}
+      source_sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - name: Resolve and validate request
+        id: request
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_BODY: ${{ github.event.comment.body || '' }}
+          TARGET_INPUT: ${{ inputs.target_branch || '' }}
+        run: bash .github/scripts/openapi-codegen.sh resolve
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ steps.request.outputs.target }}
+          persist-credentials: false
+      - name: Capture source commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Validate and generate OpenAPI models
+        run: |
+          make inspect
+          make gen
+      - name: Upload generated models
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: openapi-generated-models
+          path: internal/presentation/openapi/model_*.go
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: generation-${{ needs.generate.outputs.candidate_prefix }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+          path: workflow-source
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/${{ needs.generate.outputs.target }}
+          persist-credentials: false
+          path: target-source
+      - name: Download generated models
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: openapi-generated-models
+          path: generated/
+      - name: Publish candidate branch and PR
+        id: publish
+        working-directory: target-source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET: ${{ needs.generate.outputs.target }}
+          SOURCE_SHA: ${{ needs.generate.outputs.source_sha }}
+          GENERATED_DIR: ${{ github.workspace }}/generated
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash "$GITHUB_WORKSPACE/workflow-source/.github/scripts/openapi-codegen.sh" publish
+      - name: Record result on request Issue
+        if: always() && github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          STATUS: ${{ steps.publish.outputs.status }}
+          TARGET: ${{ needs.generate.outputs.target }}
+          PR_URL: ${{ steps.publish.outputs.pr_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash "$GITHUB_WORKSPACE/workflow-source/.github/scripts/openapi-codegen.sh" notify

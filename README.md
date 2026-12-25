@@ -6,6 +6,16 @@ FFXIVの製作品検索と再帰的なレシピ情報を提供する参照専用
 
 [設計・実装方針](docs/architecture.md)を参照してください。
 
+## ローカル開発環境
+
+Devboxでは `go@1.27` を使用し、実行するパッチバージョンを `devbox.lock` に固定します。`GOTOOLCHAIN=local` により、Devboxで選択されたGo以外のtoolchainをGoコマンドから自動ダウンロードしません。現在のGoバージョンはDevbox環境で1.27.4、CI・Dockerで1.27.5です。パッケージが更新された場合は `devbox update` でロックを再生成し、`devbox run -- go version`、`devbox run -- go test ./...` で確認します。
+
+API・DB・Jaegerの起動、使用するイメージの選択、Webとの接続は[ローカル開発環境の手順](docs/local-development.md)を参照してください。
+
+## トレース計測
+
+[OpenTelemetryによるローカル計測](docs/observability.md)を参照してください。ローカルComposeのAPIでは計測を有効にし、Compose外で直接起動するAPIでは既定で計測しません。
+
 ## 検索・レシピ取得
 
 - 検索語の前後の空白を除去し、SQLのワイルドカード文字はリテラルとして扱います。完全一致・前方一致・その他の一致の順に優先し、最大51件取得して先頭50件を返します。
@@ -49,6 +59,17 @@ Generatorのバージョンは7.12.0に固定します。
 
 手書きのサービス・コントローラー・ドメインコードは上書きしません。CIでは2回の再生成、コミット済みモデルとの比較、手書きサービスの変換処理のテストを行います。送信JSONには生成された必須フィールド検証ヘルパーを使用せず、falseの真偽値・空配列を含む意味上の妥当性をドメインで検証します。
 
+### Actionsでモデルを再生成する
+
+1. 作業ブランチにOpenAPI仕様の変更をコミットする。
+2. [常設の生成依頼Issue #47](https://github.com/hazuki3417/xiv-craftsmanship-api/issues/47) に `/openapi generate feature/example`（ブランチ名は対象に置き換える）とコメントする。Owner・Member・Collaboratorの新規コメントが対象となる。Actionsの `Automation / OpenAPI Code Generation` をdevelopから手動実行し、`target_branch` を指定してもよい。
+3. 生成された `internal/presentation/openapi/model_*.go` の追加・変更・削除だけを含むPRが作業ブランチ向けに作成される。差分がない場合はPRが作成されない。
+4. 生成元のコミットと差分を確認し、承認用PRを手動でマージする。その後、作業ブランチからdevelopへの通常PRで既存のQuality Gateを確認する。
+
+対象は作業ブランチに限定する。develop、main、生成候補ブランチは指定できない。生成中に対象ブランチが更新された場合は再依頼する。既存の承認用PRがある場合はレビューし、不要なら閉じてから再依頼する。候補ブランチの強制更新・対象ブランチへの直接push・自動承認・自動マージは行わない。
+
+ActionsからPRを作成するため、リポジトリのSettings → Actions → Generalで `Allow GitHub Actions to create and approve pull requests` を許可する必要がある。このワークフローではPRを作成するためだけに使用し、承認は行わない。
+
 ## ブランチ運用
 
 - developをデフォルト・開発基準とし、作業ブランチと通常PRはdevelopを基準とします。
@@ -65,7 +86,7 @@ Generatorのバージョンは7.12.0に固定します。
 docker build -f docker/xiv-craftsmanship-api/Dockerfile -t xiv-craftsmanship-api:local .
 ```
 
-.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Go toolchainは既存go.modの1.22系を暫定維持し、サポート対象への更新は別途検討します。RuntimeはAlpine 3.23を使用し、ベースイメージは検証済みDigestで固定します。CIでビルド・サイズ・非root実行・linux/amd64を確認します。CI Runnerと本番EC2は同じアーキテクチャを使用し、マルチアーキテクチャビルドは採用しません。Digest更新はDependabot等のPRと既存CIで検証します。既存API契約の期待値と固定DB fixtureは変更しません。
+.dockerignoreはGoビルドに必要なファイルだけを許可し、.env、Git履歴、テストfixture等を除外します。Goは1.27系を使用し、必要な最低バージョンとCIで使用するtoolchainをgo.modに記載します。Dockerのビルド環境はGo 1.27系、RuntimeはAlpine 3.25を使用し、ベースイメージは検証済みDigestで固定します。CIでビルド・サイズ・非root実行・linux/amd64を確認します。CI Runnerと本番EC2は同じアーキテクチャを使用し、マルチアーキテクチャビルドは採用しません。Digest更新はDependabot等のPRと既存CIで検証します。既存API契約の期待値と固定DB fixtureは変更しません。
 
 ## GHCRイメージ公開
 

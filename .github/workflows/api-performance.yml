@@ -1,0 +1,121 @@
+name: CI / API Performance Measurement
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Execution mode (measure or performance test)
+        type: choice
+        default: measure
+        options: [measure, test]
+      target:
+        description: Measurement target
+        type: choice
+        default: all
+        options: [all, search, recipe]
+      api_commit:
+        description: API source commit SHA (empty uses workflow commit)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODE: ${{ inputs.mode || 'measure' }}
+      TARGET: ${{ inputs.target || 'all' }}
+      SUBJECT_SHA: ${{ inputs.api_commit || github.sha }}
+      API_SOURCE: ${{ github.workspace }}/api-source
+      FIXTURE_DB: ${{ github.workspace }}/fixture-db
+      TASK_COMPOSE_FILE: ${{ github.workspace }}/measurement/compose.tasks.yaml
+      COMPOSE_PROJECT_NAME: api-performance-${{ github.run_id }}-${{ github.run_attempt }}
+      RESULTS: ${{ github.workspace }}/measurement-results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: measurement
+          persist-credentials: false
+      - name: Validate input and read fixed DB revision
+        id: revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SUBJECT_SHA" =~ ^[0-9a-f]{40}$ ]] || {
+            echo "::error::api_commit must be a full lowercase commit SHA"
+            exit 1
+          }
+          case "$MODE" in measure|test) ;; *) exit 1 ;; esac
+          case "$TARGET" in all|search|recipe) ;; *) exit 1 ;; esac
+          db_sha=$(jq -er '.db | select(test("^[0-9a-f]{40}$"))' measurement/tests/api-contract/baseline.json)
+          echo "db_sha=$db_sha" >> "$GITHUB_OUTPUT"
+          printf 'Mode: %s\n\nTarget: %s\n\nMeasurement commit: %s\n\nSubject commit: %s\n\nDB commit: %s\n' \
+            "$MODE" "$TARGET" "$GITHUB_SHA" "$SUBJECT_SHA" "$db_sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Checkout measurement subject
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SUBJECT_SHA }}
+          path: api-source
+          persist-credentials: false
+      - name: Checkout fixed DB
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: hazuki3417/xiv-craftsmanship-db
+          ref: ${{ steps.revision.outputs.db_sha }}
+          path: fixture-db
+          persist-credentials: false
+      - name: Start isolated environment
+        env:
+          DB_SHA: ${{ steps.revision.outputs.db_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C measurement rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C "$API_SOURCE" rev-parse HEAD)" = "$SUBJECT_SHA"
+          test "$(git -C "$FIXTURE_DB" rev-parse HEAD)" = "$DB_SHA"
+          mkdir -p "$RESULTS"
+          docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 pull k6
+          docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 --progress plain build db api 2>&1 | tee "$RESULTS/build.log"
+          docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 up -d --no-build --wait --wait-timeout 480 db api
+      - name: Record measurement metadata
+        env:
+          DB_SHA: ${{ steps.revision.outputs.db_sha }}
+        shell: bash
+        run: bash measurement/tests/api-performance/collect-metadata.sh > "$RESULTS/metadata.json"
+      - name: Measure with k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-deps -T --pull never \
+            --user "$(id -u):$(id -g)" \
+            --volume "$GITHUB_WORKSPACE/measurement/tests/api-performance:/performance:ro" \
+            --volume "$RESULTS:/results" \
+            -e MODE="$MODE" -e TARGET="$TARGET" \
+            -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 \
+            -e K6_WEB_DASHBOARD_EXPORT=/results/report.html k6 run \
+            --out json=/results/metrics.json.gz /performance/measure.js
+          test -s "$RESULTS/metrics.json.gz"
+          test -s "$RESULTS/report.html"
+      - name: Collect container logs on failure
+        if: failure()
+        continue-on-error: true
+        run: docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 logs --no-color
+      - name: Upload performance data
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measure-api-performance
+          path: measurement-results/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload diagnostic data
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: measure-api-performance-failed
+          path: measurement-results/
+          if-no-files-found: warn
+          retention-days: 3

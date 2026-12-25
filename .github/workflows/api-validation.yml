@@ -1,17 +1,6 @@
 name: CI / API Validation
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - "**/*.go"
-      - "go.mod"
-      - "go.sum"
-      - "docker/**"
-      - ".dockerignore"
-      - ".github/workflows/api-validation.yml"
-      - "!**/*.md"
-      - "!**/*.mdx"
   workflow_dispatch:
   workflow_call:
 
@@ -33,11 +22,18 @@ jobs:
       - run: go test ./...
       - run: go vet ./...
       - run: go build ./...
+      - name: Validate local and published Compose configurations
+        shell: bash
+        run: |
+          docker compose -f compose.yaml config --format json |
+            jq -e '.services as $s | ($s.api.image | startswith("ghcr.io/hazuki3417/xiv-craftsmanship-api:")) and $s.api.build == null and $s.api.pull_policy == "always" and ($s["xiv-craftsmanship-db"].image | startswith("ghcr.io/hazuki3417/xiv-craftsmanship-db:"))' >/dev/null
+          docker compose config --format json |
+            jq -e '.services as $s | $s.api.image == "xiv-craftsmanship-api:local" and $s.api.pull_policy == "never" and ($s.api.build.dockerfile | endswith("docker/xiv-craftsmanship-api/Dockerfile")) and ($s["xiv-craftsmanship-db"].image | startswith("ghcr.io/hazuki3417/xiv-craftsmanship-db:")) and $s["xiv-craftsmanship-db"].pull_policy == "missing"' >/dev/null
       - name: Docker build
         run: |
-          docker build -t xiv-craftsmanship-api:ci -f docker/xiv-craftsmanship-api/Dockerfile .
-          docker image inspect xiv-craftsmanship-api:ci --format 'Image size (bytes): {{.Size}}'
-          test "$(docker image inspect xiv-craftsmanship-api:ci --format '{{.Config.User}}')" = '65532:65532'
-          docker run --rm --entrypoint sh xiv-craftsmanship-api:ci -ec 'test "$(id -u)" = 65532; test -x /app/main; command -v wget; test ! -e /app/.env; test ! -e /app/go.mod; test ! -e /app/internal'
+          docker compose -f compose.yaml -f compose.override.yaml build api
+          docker image inspect xiv-craftsmanship-api:local --format 'Image size (bytes): {{.Size}}'
+          test "$(docker image inspect xiv-craftsmanship-api:local --format '{{.Config.User}}')" = '65532:65532'
+          docker run --rm --entrypoint sh xiv-craftsmanship-api:local -ec 'test "$(id -u)" = 65532; test -x /app/main; command -v wget; test ! -e /app/.env; test ! -e /app/go.mod; test ! -e /app/internal'
       - name: Verify runtime architecture
-        run: test "$(docker image inspect xiv-craftsmanship-api:ci --format '{{.Os}}/{{.Architecture}}')" = linux/amd64
+        run: test "$(docker image inspect xiv-craftsmanship-api:local --format '{{.Os}}/{{.Architecture}}')" = linux/amd64

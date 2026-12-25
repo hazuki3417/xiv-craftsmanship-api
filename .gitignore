@@ -1,2 +1,3 @@
 .openapi-generator
 api
+compose.local.yaml

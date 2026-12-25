@@ -1,0 +1,149 @@
+name: Automation / Dependabot Auto-merge
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-policy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  policy:
+    name: Dependabot Auto-merge Policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Keep this check on pull_request so it belongs to the PR, not the base.
+      # Never check out or execute PR code in this write-capable job.
+      - name: Inspect changed files
+        id: files
+        if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          state=$(gh pr view "$PR_NUMBER" --json headRefOid,baseRefName,state)
+          jq -e --arg head "$HEAD_SHA" '.headRefOid == $head and .baseRefName == "develop" and .state == "OPEN"' <<< "$state" >/dev/null
+          pages=$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100")
+          jq -e --arg count "$CHANGED_FILES" '
+            type == "array" and all(.[]; type == "array") and
+            (map(.[]) | length == ($count | tonumber) and length > 0)
+          ' <<< "$pages" >/dev/null
+          jq 'map(.[])' <<< "$pages" > "$RUNNER_TEMP/dependabot-files.json"
+          inspect=true
+          # A PR changing this workflow must not execute its updated metadata Action.
+          if jq -e 'any(.[]; .filename == ".github/workflows/dependabot-policy.yml" or .previous_filename == ".github/workflows/dependabot-policy.yml")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
+            inspect=false
+          fi
+          printf 'inspect=%s\n' "$inspect" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Dependabot metadata
+        id: metadata
+        if: steps.files.outputs.inspect == 'true'
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ github.token }}
+          skip-verification: false
+          skip-commit-verification: false
+
+      - name: Select eligible dependency updates
+        id: policy
+        if: steps.files.outcome == 'success'
+        env:
+          DEPENDENCIES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+          INSPECT: ${{ steps.files.outputs.inspect }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          eligible=false
+          if [[ "$DRAFT" == false && "$INSPECT" == true ]]; then
+            jq -e 'type == "array" and length > 0' <<< "$DEPENDENCIES" >/dev/null
+            # Read the policy from the immutable base commit, not from the PR.
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GH_REPO/contents/scripts/ci/dependabot-policy.jq?ref=$BASE_SHA" \
+              > "$RUNNER_TEMP/dependabot-policy.jq"
+            # Read only data from the PR head. Reconstruct the expected manifest
+            # from the base and verified metadata, rejecting every other modification.
+            # Keep the existing jq argument names for older PR workflows.
+            : > "$RUNNER_TEMP/dependabot-base.mod"
+            : > "$RUNNER_TEMP/dependabot-head.mod"
+            if jq -e 'any(.[]; .filename == "go.mod" and .status == "modified")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GH_REPO/contents/go.mod?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GH_REPO/contents/go.mod?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
+            elif jq -e 'any(.[]; .filename == "compose.tasks.yaml" and .status == "modified")' "$RUNNER_TEMP/dependabot-files.json" >/dev/null; then
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GH_REPO/contents/compose.tasks.yaml?ref=$BASE_SHA" > "$RUNNER_TEMP/dependabot-base.mod"
+              gh api -H 'Accept: application/vnd.github.raw+json' \
+                "repos/$GH_REPO/contents/compose.tasks.yaml?ref=$HEAD_SHA" > "$RUNNER_TEMP/dependabot-head.mod"
+            fi
+            eligible=$(jq -c --slurpfile files "$RUNNER_TEMP/dependabot-files.json" \
+              --rawfile base_mod "$RUNNER_TEMP/dependabot-base.mod" \
+              --rawfile head_mod "$RUNNER_TEMP/dependabot-head.mod" \
+              -f "$RUNNER_TEMP/dependabot-policy.jq" <<< "$DEPENDENCIES")
+            if [[ "$eligible" != true && "$eligible" != false ]]; then
+              echo "::error::Unexpected dependency policy result"
+              exit 1
+            fi
+          fi
+          printf 'eligible=%s\n' "$eligible" >> "$GITHUB_OUTPUT"
+          echo "Eligible for native auto-merge: $eligible"
+
+      - name: Enable or clear native auto-merge
+        if: >-
+          !cancelled() &&
+          github.event.pull_request.user.login == 'dependabot[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          vars.DEPENDABOT_AUTO_MERGE_ENABLED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ELIGIBLE: ${{ steps.policy.outputs.eligible }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          state=$(gh pr view "$PR_NUMBER" --json headRefOid,baseRefName,isDraft,state,autoMergeRequest)
+          jq -e --arg head "$HEAD_SHA" '.headRefOid == $head and .baseRefName == "develop" and .state == "OPEN"' <<< "$state" >/dev/null
+          active=$(jq -r '.autoMergeRequest != null' <<< "$state")
+          if [[ "$ELIGIBLE" == true ]] && jq -e '.isDraft == false' <<< "$state" >/dev/null; then
+            # Do not request a merge without active, strict required checks.
+            rules=$(gh api "repos/$GH_REPO/rules/branches/develop")
+            if ! jq -e '
+              any(.[]; .type == "pull_request") and
+              any(.[]; .type == "required_status_checks" and .parameters.strict_required_status_checks_policy == true) and
+              (([.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]) as $checks |
+                all(["Quality Gate Result", "Analyze Go on Linux", "Dependabot Auto-merge Policy"][]; . as $name | $checks | index($name) != null))
+            ' <<< "$rules" >/dev/null; then
+              if [[ "$active" == true ]]; then
+                gh pr merge "$PR_NUMBER" --disable-auto
+              fi
+              echo "::error::Required develop rules are missing"
+              exit 1
+            fi
+            if [[ "$active" != true ]]; then
+              gh pr merge "$PR_NUMBER" --auto --merge --match-head-commit "$HEAD_SHA"
+            fi
+          elif [[ "$active" == true ]]; then
+            gh pr merge "$PR_NUMBER" --disable-auto
+          fi

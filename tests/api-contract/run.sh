@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 : "${FIXTURE_DB:?Set absolute path to DB checkout}"
 : "${COMPOSE_PROJECT_NAME:?Set unique isolated Compose project name}"
 export API_SOURCE FIXTURE_DB COMPOSE_PROJECT_NAME
+compose=(docker compose -f "$(cd ../.. && pwd)/compose.tasks.yaml" --profile api-test --profile k6)
 python3 - "$API_SOURCE" "$FIXTURE_DB" <<'PY'
 import json, subprocess, sys, hashlib
 from pathlib import Path
@@ -17,20 +18,20 @@ for key, path in zip(("api", "db"), sys.argv[1:]):
     if key == "db" and subprocess.check_output(["git", "-C", path, "status", "--porcelain", "--untracked-files=all"], text=True).strip():
         raise SystemExit("DB checkout is not clean")
 digest = hashlib.sha256(Path("fixtures/responses.json").read_bytes()).hexdigest()
-if digest != "260e0bae00bcbfce8f090463c5b2aaa3a49dd7ddb9ba6c876d7ecf71f257ccff":
-    raise SystemExit("fixture digest differs from reviewed baseline artifact")
+if digest != "5886b82e574785aaacf3cc7c63cae270ff1467bfd23a46bb4d5073052dbe6c8b":
+    raise SystemExit("fixture digest differs from reviewed fixture")
 PY
 cleanup() {
   rc=$?
   trap - EXIT
-  docker compose logs --no-color || true
-  docker compose down --volumes --remove-orphans || rc=1
+  "${compose[@]}" logs --no-color || true
+  "${compose[@]}" down --volumes --remove-orphans || rc=1
   exit "$rc"
 }
 trap cleanup EXIT
-docker compose up -d --build --wait --wait-timeout 480 db api
+"${compose[@]}" up -d --build --wait --wait-timeout 480 db api
 result=0
-docker compose run --rm --no-deps -e TEST_PHASE=normal k6 run /tests/contract.test.js || result=1
-docker compose stop db
-docker compose run --rm --no-deps -e TEST_PHASE=db-down k6 run /tests/contract.test.js || result=1
+"${compose[@]}" run --rm --no-deps -e TEST_PHASE=normal k6 run /tests/contract.test.js || result=1
+"${compose[@]}" stop db
+"${compose[@]}" run --rm --no-deps -e TEST_PHASE=db-down k6 run /tests/contract.test.js || result=1
 exit "$result"

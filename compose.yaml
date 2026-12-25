@@ -1,0 +1,62 @@
+# Base configuration: run the published application images.
+services:
+  xiv-craftsmanship-db:
+    image: ghcr.io/hazuki3417/xiv-craftsmanship-db:${DB_TAG:-develop}
+    pull_policy: always
+    environment:
+      POSTGRES_USER: example
+      POSTGRES_PASSWORD: example
+      POSTGRES_DB: example
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # The seed server listens only on a Unix socket during initialization.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "example", "-d", "example"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
+    networks:
+      - xiv-craftsmanship-api-network
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    pull_policy: missing
+    command:
+      - "--set=extensions.jaeger_query.enable_tracing=false"
+    ports:
+      - "127.0.0.1:4318:4318"
+      - "127.0.0.1:16686:16686"
+    networks:
+      - xiv-craftsmanship-api-network
+
+  api:
+    image: ghcr.io/hazuki3417/xiv-craftsmanship-api:${API_TAG:-develop}
+    pull_policy: always
+    environment:
+      STAGE: development
+      PORT: "8080"
+      POSTGRE_SQL_HOST: xiv-craftsmanship-db:5432
+      POSTGRE_SQL_USERNAME: example
+      POSTGRE_SQL_PASSWORD: example
+      POSTGRE_SQL_DB: example
+      OTEL_SDK_DISABLED: "false"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    depends_on:
+      xiv-craftsmanship-db:
+        condition: service_healthy
+      jaeger:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    stop_grace_period: 20s
+    networks:
+      - xiv-craftsmanship-api-network
+
+networks:
+  xiv-craftsmanship-api-network:
+    name: xiv-craftsmanship-api-network

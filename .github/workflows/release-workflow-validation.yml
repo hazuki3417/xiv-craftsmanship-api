@@ -1,18 +1,8 @@
 name: CI / Release Workflow Validation
 
 on:
-  pull_request:
-    branches: [develop, main]
-    paths:
-      - '.github/workflows/prepare-release.yml'
-      - '.github/workflows/release.yml'
-      - '.github/workflows/quality-gate.yml'
-      - '.github/workflows/release-workflow-validation.yml'
-      - '.github/workflows/deploy-to-ghcr.yml'
-      - '.github/workflows/publish-image.yml'
-      - '.github/scripts/release-*'
-      - '.github/scripts/registry-inspect.py'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,10 +17,16 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.25'
+          go-version-file: go.mod
           cache: false
-      - name: Validate release workflow syntax
+      - name: Validate workflow syntax and release scripts
         run: |
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes= .github/workflows/prepare-release.yml .github/workflows/quality-gate.yml .github/workflows/release-workflow-validation.yml .github/workflows/release.yml .github/workflows/publish-image.yml .github/workflows/deploy-to-ghcr.yml
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 -shellcheck= -pyflakes=
           bash -n .github/scripts/release-state.sh
           python3 -m py_compile .github/scripts/registry-inspect.py
+      - name: Test Dependabot auto-merge policy
+        run: bash scripts/ci/test-dependabot-policy.sh
+      - name: Check API performance script syntax
+        run: |
+          bash -n tests/api-performance/collect-metadata.sh
+          node --input-type=module --check < tests/api-performance/measure.js
