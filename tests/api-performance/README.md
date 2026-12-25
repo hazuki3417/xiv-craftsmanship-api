@@ -63,11 +63,13 @@ docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-
   --user "$(id -u):$(id -g)" \
   --volume "$PWD/tests/api-performance:/performance:ro" \
   --volume "$RESULTS:/results" \
-  -e MODE=measure -e TARGET=all k6 run \
+  -e MODE=measure -e TARGET=all \
+  -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 \
+  -e K6_WEB_DASHBOARD_EXPORT=/results/report.html k6 run \
   --out json=/results/metrics.json.gz /performance/measure.js
 ```
 
-性能テストを実行するときは `-e MODE=test` に変更する。
+性能テストを実行するときは `-e MODE=test` に変更する。計測終了後、`$RESULTS/report.html` をブラウザで開いて結果を確認する。Web DashboardのHTTPサーバーは `K6_WEB_DASHBOARD_PORT=-1` で無効にし、HTMLファイルのみを出力する。
 
 ローカルではリソースが残るため、利用者がほかの用途に使用していないことを確認したうえで必要に応じて `docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 down --volumes --remove-orphans` を実行する。この手順ではCIと同じメタデータを自動生成しない。比較に用いる標準の計測はGitHub Actionsから実行する。
 
@@ -76,6 +78,7 @@ docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-
 成功時は `measure-api-performance` が3日間保存される。失敗・キャンセル時は、取得済みデータを `measure-api-performance-failed` として可能な範囲で保存する。k6の標準出力と失敗時のコンテナログはActionsのログで確認する。
 
 - `metrics.json.gz`: k6の標準JSON Lines出力。Metric/Pointレコードのタグ `case_id`、`phase`（warmup/measurement）、`scenario` で各ケース・フェーズを識別する。
+- `report.html`: k6標準のWeb DashboardによるHTMLレポート。成果物をダウンロードしてブラウザで開き、応答時間・リクエスト数・エラー率などの概要を確認する。ウォームアップを含む計測全体のレポートのため、ケース別の詳細な性能比較には `metrics.json.gz` を使用する。成功時はHTMLファイルが空でないことも確認する。失敗・キャンセル時は生成済みの場合のみ診断成果物に含まれる。
 - `metadata.json`: 計測側/API/DBのSHA、フィクスチャSHA256、実行モード・対象・設定（`config.p95_threshold_ms` を含む）、実際のk6バージョンとイメージID・RepoDigest、稼働したAPI/DBのイメージID、Runner・Docker情報、run ID・attemptを記録する。
 
   `mode=test` のときだけ、`target` が選択するケースの `config.p95_threshold_ms` が適用された応答時間閾値となる。全閾値と判定結果はk6の標準出力で確認する。メタデータのschema_versionは3（2は実行モードの追加前）。
@@ -94,4 +97,4 @@ docker compose -f "$TASK_COMPOSE_FILE" --profile api-test --profile k6 run --no-
 | iteration全体の時間 | iteration_duration |
 | 送受信バイト | data_sent、data_received |
 
-集計・比較はWorkflow外で行う。p99は1ケース約300件では少数の遅い応答に左右されるため参考値とする。Runnerの実性能、Dockerイメージの再ビルド、DBベースイメージ、キャッシュ状態の完全一致は保証されない。差が疑わしい場合は同一条件で複数回計測する。
+集計・比較はWorkflow外で行う。HTML出力の有効化前と有効化後では計測側の設定が異なるため、性能差の比較には同じHTML出力設定で計測した結果を使用する。p99は1ケース約300件では少数の遅い応答に左右されるため参考値とする。Runnerの実性能、Dockerイメージの再ビルド、DBベースイメージ、キャッシュ状態の完全一致は保証されない。差が疑わしい場合は同一条件で複数回計測する。
