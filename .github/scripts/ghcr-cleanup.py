@@ -344,14 +344,6 @@ def main():
                 with open(path, "a", encoding="utf-8") as f:
                     f.write(line + "\\n\\n")
         if approved:
-            # Legacy main/tag workflows do not share the new concurrency lock.
-            # Refuse deletion until main publication workflows use it as well.
-            for name in ["release.yml"] + (["publish-scraping-tool.yml"] if package.endswith("-scraping") else []):
-                response = run_json("gh", "api", f"/repos/{repo}/contents/.github/workflows/{name}?ref=main")
-                import base64
-                source = base64.b64decode(response["content"]).decode("utf-8")
-                if not re.search(r"(?m)^  group: ghcr-mutation\s*$", source):
-                    raise ValueError(f"Publication lock not deployed to main: {name}")
             results = delete_approved(scan, lambda v: subprocess.check_call(["gh", "api", "--method", "DELETE", f"{endpoint}/{v}"]), approved, record)
         else:
             results = scan()
