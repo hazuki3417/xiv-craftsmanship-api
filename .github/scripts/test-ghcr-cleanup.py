@@ -94,6 +94,78 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(report["scan_status"], "blocked")
         self.assertEqual({r["decision"] for r in report["versions"]}, {"keep", "blocked"})
         self.assertEqual(report["manifest_errors"][0]["digest"], digest(2))
+        error = report["manifest_errors"][0]
+        self.assertTrue(error["reachable_from_retained"])
+        self.assertEqual(error["references"][0]["source_digest"], digest(1))
+        self.assertEqual(error["references"][0]["source_tags"], ["latest"])
+        self.assertTrue(error["references"][0]["source_retained"])
+
+    def test_missing_attestation_reports_descriptor(self):
+        manifest = index(2)
+        manifest["manifests"][0].update({
+            "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "platform": {"os": "unknown", "architecture": "unknown"},
+            "annotations": {"vnd.docker.reference.type": "attestation-manifest"},
+        })
+        report = cleanup.classify(
+            [version(1)],
+            set(),
+            {digest(1): manifest}.__getitem__,
+            NOW,
+        )
+        error = report["manifest_errors"][0]
+        self.assertFalse(error["reachable_from_retained"])
+        self.assertFalse(error["references"][0]["source_retained"])
+        self.assertEqual(error["references"][0]["reference_type"], "attestation-manifest")
+        self.assertEqual(error["references"][0]["platform"], {"os": "unknown", "architecture": "unknown"})
+        self.assertEqual(report["versions"][0]["decision"], "blocked")
+
+    def test_deletion_parent_first_and_recheck(self):
+        entries = [version(1), version(2)]
+        manifests = {digest(1): index(2), digest(2): MANIFEST}
+        def scan():
+            return cleanup.classify(entries, set(), manifests.__getitem__, NOW)
+        deleted = []
+        def delete(i):
+            deleted.append(i)
+            entries[:] = [v for v in entries if v["id"] != i]
+        cleanup.delete_approved(scan, delete, [2, 1], lambda *_: None)
+        self.assertEqual(deleted, [1, 2])
+
+    def test_deletion_rejects_unapproved_parent(self):
+        report = cleanup.classify([version(1), version(2)], set(),
+            {digest(1): index(2), digest(2): MANIFEST}.__getitem__, NOW)
+        with self.assertRaises(ValueError):
+            cleanup.deletion_order(report, [2])
+
+    def test_deletion_rejects_retained_and_blocked(self):
+        report = cleanup.classify([version(1, tags=["latest"])], set(), lambda _: MANIFEST, NOW)
+        with self.assertRaises(ValueError):
+            cleanup.deletion_order(report, [1])
+        report = cleanup.classify([version(1)], set(), lambda _: {}, NOW)
+        with self.assertRaises(ValueError):
+            cleanup.deletion_order(report, [1])
+
+    def test_deletion_stops_on_metadata_change(self):
+        entries = [version(1)]
+        initial = cleanup.classify(entries, set(), lambda _: MANIFEST, NOW)
+        changed = cleanup.classify([version(1, updated_days=59)], set(), lambda _: MANIFEST, NOW)
+        scans = iter([initial, changed])
+        with self.assertRaises(ValueError):
+            cleanup.delete_approved(lambda: next(scans), lambda _: self.fail("deleted"), [1], lambda *_: None)
+
+    def test_automatic_ids(self):
+        report = cleanup.classify([version(1), version(2), version(3, tags=["latest"])],
+            set(), {digest(1): index(2), digest(2): MANIFEST, digest(3): MANIFEST}.__getitem__, NOW)
+        self.assertEqual(cleanup.automatic_ids(report), [1, 2])
+        report["scan_status"] = "blocked"
+        with self.assertRaises(ValueError):
+            cleanup.automatic_ids(report)
+
+    def test_automatic_empty_and_batch_limit(self):
+        self.assertEqual(cleanup.automatic_ids(cleanup.classify([], set(), lambda _: MANIFEST, NOW)), [])
+        report = cleanup.classify([version(n) for n in range(1, 103)], set(), lambda _: MANIFEST, NOW)
+        self.assertEqual(len(cleanup.automatic_ids(report)), 100)
 
     def test_release_digest_extraction(self):
         image = "ghcr.io/owner/package"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report GHCR cleanup candidates. This command never deletes package versions."""
+"""Report GHCR cleanup candidates and optionally delete explicitly approved versions."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -74,6 +74,7 @@ def manifest_graph(digests, inspect):
     pending = set(digests)
     visited = set()
     blockers = []
+    references = defaultdict(list)
     while pending:
         digest = min(pending)
         pending.remove(digest)
@@ -94,6 +95,13 @@ def manifest_graph(digests, inspect):
                     if not DIGEST.fullmatch(child):
                         raise ValueError("Invalid child digest")
                     edges[digest].add(child)
+                    references[child].append({
+                        "source_digest": digest,
+                        "relationship": "index-child",
+                        "media_type": descriptor.get("mediaType"),
+                        "platform": descriptor.get("platform"),
+                        "reference_type": descriptor.get("annotations", {}).get("vnd.docker.reference.type"),
+                    })
                     pending.add(child)
             if "subject" in manifest:
                 subject = manifest["subject"]["digest"]
@@ -102,11 +110,18 @@ def manifest_graph(digests, inspect):
                 # Keep an artifact whenever its subject is kept, and vice versa.
                 edges[digest].add(subject)
                 edges[subject].add(digest)
+                references[subject].append({
+                    "source_digest": digest,
+                    "relationship": "subject",
+                    "media_type": manifest["subject"].get("mediaType"),
+                })
                 pending.add(subject)
         except (ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
             # A partial graph must never authorize deletion. Continue collecting
             # diagnostics for the inventory report, not deletion candidates.
             blockers.append({"digest": digest, "error": str(exc)})
+    for blocker in blockers:
+        blocker["references"] = references[blocker["digest"]]
     return edges, blockers
 
 
@@ -160,20 +175,29 @@ def classify(entries, releases, inspect, now, keep_days=30, keep_latest=5):
         }
         for v in sorted(versions, key=lambda v: (v["created"], v["id"]), reverse=True)
     ]
+    by_digest = {row["digest"]: row for row in rows}
+    for blocker in blockers:
+        blocker["release_digest"] = blocker["digest"] in releases
+        blocker["reachable_from_retained"] = blocker["digest"] in visited
+        for reference in blocker["references"]:
+            source = reference["source_digest"]
+            row = by_digest.get(source)
+            reference["source_tags"] = row["tags"] if row else []
+            reference["source_retained"] = source in visited
     if blockers:
         for row in rows:
             if row["decision"] == "candidate":
                 row["preliminary_reason"] = row["reason"]
                 row["decision"] = "blocked"
                 row["reason"] = "manifest-scan-incomplete"
-    return {"scan_status": "blocked" if blockers else "complete", "manifest_errors": blockers, "versions": rows}
+    return {"scan_status": "blocked" if blockers else "complete", "manifest_errors": blockers, "versions": rows, "edges": {k: sorted(v) for k, v in edges.items()}}
 
 
-def print_summary(package, report):
+def print_summary(package, report, deleted=False):
     results = report["versions"]
     counts = Counter(row["reason"] for row in results)
     lines = [
-        f"## GHCR Dry Run: {package}",
+        f"## GHCR {'Post-deletion scan' if deleted else 'Dry Run'}: {package}",
         "",
         f"- Scan status: {report['scan_status']}",
         f"- Total: {len(results)}",
@@ -181,7 +205,7 @@ def print_summary(package, report):
         f"- Candidates: {sum(row['decision'] == 'candidate' for row in results)}",
         f"- Blocked: {sum(row['decision'] == 'blocked' for row in results)}",
         f"- Manifest errors: {len(report['manifest_errors'])}",
-        "- No package versions were deleted.",
+        "- Approved deletion completed." if deleted else "- No package versions were deleted.",
         "",
         "| Reason | Count |",
         "| --- | ---: |",
@@ -199,6 +223,14 @@ def print_summary(package, report):
         version_ids = {row["digest"]: row["id"] for row in results}
         for error in report["manifest_errors"]:
             lines.append(f"| `{error['digest']}` | {version_ids.get(error['digest'], '(not listed)')} |")
+        lines.extend(["", "### Unresolved manifest references", "", "| Missing digest | Source digest | Source tags | Retained source | Relationship | Platform | Reference type |", "| --- | --- | --- | --- | --- | --- | --- |"])
+        for error in report["manifest_errors"]:
+            for ref in error["references"]:
+                platform = ref.get("platform") or {}
+                platform_name = "/".join(str(platform.get(k, "")) for k in ("os", "architecture")).strip("/")
+                lines.append(f"| `{error['digest']}` | `{ref['source_digest']}` | {', '.join(ref['source_tags']) or '(none)'} | {ref['source_retained']} | {ref['relationship']} | {platform_name or '-'} | {ref.get('reference_type') or '-'} |")
+            if error["release_digest"]:
+                lines.append(f"| `{error['digest']}` | (GitHub Release) | - | True | release | - | - |")
     summary = "\n".join(lines) + "\n"
     print(summary)
     if path := os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -206,24 +238,121 @@ def print_summary(package, report):
             f.write(summary)
 
 
+
+def deletion_order(report, approved):
+    if report["scan_status"] != "complete":
+        raise ValueError("Incomplete manifest scan")
+    candidates = {r["id"]: r for r in report["versions"] if r["decision"] == "candidate"}
+    if not approved or not set(approved) <= candidates.keys():
+        raise ValueError("Approved IDs are not all current candidates")
+    pending = {candidates[i]["digest"]: i for i in approved}
+    edges = report["edges"]
+    order = []
+    removed = set()
+    while pending:
+        # Any incoming reference from a manifest not yet removed blocks deletion.
+        # Subject/referrer cycles are deliberately not deleted automatically.
+        ready = sorted(d for d in pending if not any(
+            d in children and source not in removed
+            for source, children in edges.items()
+        ))
+        if not ready:
+            raise ValueError("Deletion would leave a reference or a reference cycle")
+        for d in ready:
+            order.append(pending.pop(d))
+            removed.add(d)
+    return order
+
+
+def delete_approved(scan, delete, approved, record):
+    initial = scan()
+    order = deletion_order(initial, approved)
+    expected = {r["id"]: r for r in initial["versions"]}
+    for i, version_id in enumerate(order):
+        current = scan()
+        remaining = order[i:]
+        fresh = deletion_order(current, remaining)
+        if fresh[0] != version_id:
+            raise ValueError("Deletion order changed")
+        actual = {r["id"]: r for r in current["versions"]}
+        if any(actual[v] != expected[v] for v in remaining):
+            raise ValueError("Approved version metadata changed")
+        record("attempting", version_id)
+        delete(version_id)
+        record("deleted", version_id)
+    final = scan()
+    if final["scan_status"] != "complete" or any(
+        r["id"] in approved for r in final["versions"]
+    ):
+        raise ValueError("Post-deletion verification failed")
+    return final
+
+
+def automatic_ids(report):
+    if report["scan_status"] != "complete":
+        raise ValueError("Incomplete manifest scan")
+    ids = [r["id"] for r in report["versions"] if r["decision"] == "candidate"]
+    if not ids:
+        return []
+    # Validate the full graph before limiting the batch; a prefix is safe.
+    return deletion_order(report, ids)[:100]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", help="GHCR container package name")
+    parser.add_argument("--delete-ids", help="Explicit comma-separated approved version IDs")
+    parser.add_argument("--delete-all", action="store_true", help="Delete current policy candidates")
     args = parser.parse_args()
+    if args.delete_all and args.delete_ids is not None:
+        raise ValueError("Choose one deletion mode")
     repo = os.environ["GITHUB_REPOSITORY"]
     owner = repo.split("/")[0]
     package = args.package
     if not re.fullmatch(r"[a-z0-9_.-]+", package):
         raise ValueError("Invalid package name")
     image = f"ghcr.io/{owner}/{package}"
-    entries = github_pages(f"/users/{owner}/packages/container/{package}/versions?per_page=100&state=active")
-    releases = release_digests(github_pages(f"/repos/{repo}/releases?per_page=100"), image)
+    endpoint = f"/users/{owner}/packages/container/{package}/versions"
 
     def inspect(digest):
         return run_json("docker", "buildx", "imagetools", "inspect", "--raw", f"{image}@{digest}")
 
-    results = classify(entries, releases, inspect, datetime.now(timezone.utc))
-    print_summary(package, results)
+    def scan():
+        entries = github_pages(f"{endpoint}?per_page=100&state=active")
+        releases = release_digests(github_pages(f"/repos/{repo}/releases?per_page=100"), image)
+        return classify(entries, releases, inspect, datetime.now(timezone.utc))
+
+    if args.delete_ids is not None or args.delete_all:
+        if os.environ.get("GITHUB_EVENT_NAME") not in {"workflow_dispatch", "schedule"} or os.environ.get("GITHUB_REF") != "refs/heads/develop":
+            raise ValueError("Deletion requires develop and manual or scheduled execution")
+        if args.delete_all:
+            approved = automatic_ids(scan())
+        else:
+            if not re.fullmatch(r"[1-9][0-9]*(,[1-9][0-9]*)*", args.delete_ids):
+                raise ValueError("Invalid approved IDs")
+            approved = list(map(int, args.delete_ids.split(",")))
+        if len(approved) != len(set(approved)) or len(approved) > 100:
+            raise ValueError("Duplicate IDs or more than 100 approved IDs")
+        journal = []
+        def record(status, version_id):
+            journal.append({"status": status, "id": version_id})
+            with open(f"ghcr-deletion-{package}.json", "w", encoding="utf-8") as f:
+                json.dump(journal, f, indent=2)
+            line = f"GHCR deletion {status}: {version_id}"
+            print(line, flush=True)
+            if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(path, "a", encoding="utf-8") as f:
+                    f.write(line + "\\n\\n")
+        if approved:
+            results = delete_approved(scan, lambda v: subprocess.check_call(["gh", "api", "--method", "DELETE", f"{endpoint}/{v}"]), approved, record)
+        else:
+            results = scan()
+            if results["scan_status"] != "complete":
+                raise ValueError("Incomplete manifest scan")
+        print_summary(package, results, deleted=bool(approved))
+    else:
+        results = scan()
+        print_summary(package, results)
     with open(f"ghcr-cleanup-{package}.json", "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
         f.write("\n")

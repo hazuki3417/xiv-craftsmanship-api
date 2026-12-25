@@ -1,7 +1,14 @@
-name: Maintenance / GHCR Cleanup Dry Run
+name: Maintenance / GHCR Cleanup
 
 on:
+  schedule:
+    - cron: '43 19 * * 0'
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [dry-run, delete]
+        default: dry-run
   pull_request:
     branches: [develop]
     paths:
@@ -11,6 +18,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.event_name != 'pull_request' && 'ghcr-mutation' || format('ghcr-dry-run-{0}', github.ref) }}
+  cancel-in-progress: false
 
 jobs:
   test:
@@ -25,7 +36,7 @@ jobs:
 
   dry-run:
     needs: test
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/develop' && inputs.mode == 'dry-run') || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -56,3 +67,48 @@ jobs:
           path: ghcr-cleanup-${{ matrix.package }}.json
           if-no-files-found: error
           retention-days: 7
+
+  delete:
+    needs: test
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'delete'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [xiv-craftsmanship-api]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Delete approved versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ matrix.package }}
+        run: python3 .github/scripts/ghcr-cleanup.py "$PACKAGE" --delete-all
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ghcr-deletion-${{ matrix.package }}
+          path: |
+            ghcr-deletion-*.json
+            ghcr-cleanup-*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  reject-invalid-dispatch:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Manual cleanup requires develop"
+          exit 1
