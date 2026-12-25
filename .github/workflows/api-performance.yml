@@ -93,9 +93,12 @@ jobs:
             --user "$(id -u):$(id -g)" \
             --volume "$GITHUB_WORKSPACE/measurement/tests/api-performance:/performance:ro" \
             --volume "$RESULTS:/results" \
-            -e MODE="$MODE" -e TARGET="$TARGET" k6 run \
+            -e MODE="$MODE" -e TARGET="$TARGET" \
+            -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 \
+            -e K6_WEB_DASHBOARD_EXPORT=/results/report.html k6 run \
             --out json=/results/metrics.json.gz /performance/measure.js
           test -s "$RESULTS/metrics.json.gz"
+          test -s "$RESULTS/report.html"
       - name: Collect container logs on failure
         if: failure()
         continue-on-error: true
