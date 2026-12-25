@@ -23,6 +23,14 @@ Prepare Release・Release・手動のdevelopイメージ公開（CI / GHCR Image
 
 Dependabotの自動マージ条件と導入手順は [dependabot-auto-merge.md](dependabot-auto-merge.md) を参照する。
 
+## ワークフローの追加方針
+
+一時的な動作確認や検証のみを目的とする GitHub Actions ワークフローの新設を禁止する。検証後に削除する前提の場合や、作業ブランチ内だけで使用する場合も対象とする。ワークフローを削除しても Actions タブの一覧に登録情報が残る場合があるため、短期の検証のために不要なワークフローを登録しない。
+
+- 検証にはローカル実行、既存の CI・手動実行ワークフロー、作業ブランチ上のテストコードを利用する。
+- ワークフロー自体を変更する場合は、変更対象のワークフローの実行結果を確認する。
+- 継続的な CI/CD・運用に必要なワークフローを新設する場合は、目的と既存のワークフローで代替できない理由を提示し、事前に承認を得る。
+
 ## API性能計測・性能テスト
 
 利用者は `CI / API Performance Measurement` を手動実行する。`mode=measure`（既定）で性能計測、`mode=test` で本計測のケース別p95の応答時間閾値をk6のThresholdsで判定する。計測方法は起動時のコミット、評価対象APIは入力した完全SHAに固定する。DBはAPI Contract Testと同じ固定リビジョン、k6は同じComposeのイメージタグを使用する。k6を1回実行し、シナリオ別に計測する。k6の生データ（JSON Lines/gzip）、標準Web DashboardのHTMLレポート、メタデータ、ビルドログは3日間保存される。
