@@ -82,11 +82,11 @@ check 'empty files' false "$go_dep" '[]' "$base_mod" "$head_mod"
 docker='[{"dependencyName":"golang","dependencyType":"direct:production","packageEcosystem":"docker","directory":"/docker/xiv-craftsmanship-api","maintainerChanges":false,"updateType":"version-update:semver-patch","prevVersion":"1.22.1","newVersion":"1.22.2"}]'
 check 'Docker always manual' false "$docker" '[{"filename":"docker/xiv-craftsmanship-api/Dockerfile","status":"modified"}]'
 
-actions='[{"dependencyName":"github/codeql-action/init","dependencyType":"direct:production","packageEcosystem":"github_actions","directory":"/","maintainerChanges":false,"updateType":"version-update:semver-patch","prevVersion":"4.39.5","newVersion":"4.39.6"}]'
+actions='[{"dependencyName":"actions/checkout","dependencyType":"direct:production","packageEcosystem":"github_actions","directory":"/","maintainerChanges":false,"updateType":"version-update:semver-patch","prevVersion":"4.39.5","newVersion":"4.39.6"}]'
 printf -v old_sha '%040d' 1
 printf -v new_sha '%040d' 2
 action_files() {
-  local name=${1:-github/codeql-action/init} path=${2:-.github/workflows/codeql.yml}
+  local name=${1:-actions/checkout} path=${2:-.github/workflows/quality-gate.yml}
   local target=${3:-$name} ref=${4:-$new_sha} patch
   printf -v patch '@@ -1 +1 @@\n-        uses: %s@%s # v4.39.5\n+        uses: %s@%s # v4.39.6' "$name" "$old_sha" "$target" "$ref"
   jq -cn --arg path "$path" --arg patch "$patch" '[{filename:$path,status:"modified",additions:1,deletions:1,patch:$patch}]'
@@ -99,12 +99,12 @@ check 'Actions prerelease' false "$(jq -c '.[0].newVersion="4.39.6-beta"' <<< "$
 check 'Actions indirect' false "$(jq -c '.[0].dependencyType="indirect"' <<< "$actions")" "$(action_files)"
 check 'Actions added file' false "$actions" "$(action_files | jq -c '.[0].status="added"')"
 check 'Actions extra line' false "$actions" "$(action_files | jq -c '.[0] |= (.additions=2 | .deletions=2 | .patch += "\n-        timeout-minutes: 5\n+        timeout-minutes: 10")')"
-check 'Actions non-SHA reference' false "$actions" "$(action_files github/codeql-action/init .github/workflows/codeql.yml github/codeql-action/init v4.39.6)"
-check 'Actions changed source' false "$actions" "$(action_files github/codeql-action/init .github/workflows/codeql.yml other/action)"
-check 'Actions policy workflow' false "$actions" "$(action_files github/codeql-action/init .github/workflows/dependabot-policy.yml)"
+check 'Actions non-SHA reference' false "$actions" "$(action_files actions/checkout .github/workflows/quality-gate.yml actions/checkout v4.39.6)"
+check 'Actions changed source' false "$actions" "$(action_files actions/checkout .github/workflows/quality-gate.yml other/action)"
+check 'Actions policy workflow' false "$actions" "$(action_files actions/checkout .github/workflows/dependabot-policy.yml)"
 check 'Actions policy dependency' false "$(jq -c '.[0].dependencyName="dependabot/fetch-metadata"' <<< "$actions")" "$(action_files dependabot/fetch-metadata)"
 check 'Actions additional metadata without diff' false "$(jq -c '. + [.[0] | .dependencyName="other/action"]' <<< "$actions")" "$(action_files)"
-check 'Actions composite' true "$actions" "$(action_files github/codeql-action/init .github/actions/setup-project/action.yml)"
+check 'Actions composite' true "$actions" "$(action_files actions/checkout .github/actions/setup-project/action.yml)"
 check 'Actions missing patch' false "$actions" "$(action_files | jq -c '.[0].patch=null')"
 check 'mixed ecosystems' false "$(jq -cn --argjson a "$go_dep" --argjson b "$actions" '$a+$b')" "$files" "$base_mod" "$head_mod"
 
