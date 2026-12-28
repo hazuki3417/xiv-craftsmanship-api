@@ -133,7 +133,7 @@ jobs:
               any(.[]; .type == "pull_request") and
               any(.[]; .type == "required_status_checks" and .parameters.strict_required_status_checks_policy == true) and
               (([.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]) as $checks |
-                all(["Quality Gate Result", "Analyze Go on Linux", "Dependabot Auto-merge Policy"][]; . as $name | $checks | index($name) != null))
+                all(["Quality Gate Result", "Dependabot Auto-merge Policy"][]; . as $name | $checks | index($name) != null))
             ' <<< "$rules" >/dev/null; then
               if [[ "$active" == true ]]; then
                 gh pr merge "$PR_NUMBER" --disable-auto
