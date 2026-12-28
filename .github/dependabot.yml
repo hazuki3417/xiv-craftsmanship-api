@@ -8,6 +8,18 @@ updates:
       time: "09:00"
       timezone: Asia/Tokyo
     groups:
+      # Keep pre-1.0 dependencies separate from compatible updates.
+      go-pre-v1:
+        applies-to: version-updates
+        patterns:
+          - "github.com/XSAM/otelsql"
+          - "go.opentelemetry.io/contrib/instrumentation/github.com/gorilla/mux/otelmux"
+          - "golang.org/x/net"
+          - "golang.org/x/sys"
+          - "golang.org/x/text"
+          - "google.golang.org/genproto/googleapis/api"
+          - "google.golang.org/genproto/googleapis/rpc"
+
       go-compatible:
         applies-to: version-updates
         patterns:
