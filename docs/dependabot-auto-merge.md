@@ -36,7 +36,7 @@ develop向け、同一リポジトリ、Dependabot作成、draftでないPRを�
 
 複数グループに一致する更新は先に定義されたグループへ割り当てられるため、`go-pre-v1` を `go-compatible` より先に、`go-review` を最後に定義する。Dependabotのグループは現在のバージョンを条件に指定できないため、`go.mod` の0.x系（直接依存・間接依存・擬似バージョン）のモジュール名を列挙する。依存関係の追加や1.0.0以上への移行時はこの一覧を見直す。compatibleに0.xや間接依存等が混じる場合も、従来の判定によりPR全体が手動マージになる。各グループの `applies-to: version-updates` は通常のバージョン更新のみを対象とする。セキュリティ更新設定は変更しない。
 
-毎週月曜日の既存スケジュール（日本時間のGo 09:00、Actions 09:30、Docker 10:30）を維持し、Docker Composeは10:45に更新確認する。各エコシステムのPR上限は5件とする。更新確認の開始時刻やグループの処理順序は保証されない。グループ変更後に既存PRが閉じられたり再作成されたりする場合がある。競合時は `@dependabot rebase` で更新を依頼する。
+Go Modulesは平日（月〜金）の09:00に更新を確認する。GitHub Actionsは毎週月曜日の09:30、Dockerは10:30、Docker Composeは10:45に更新を確認する。時刻は日本時間とする。スケジュールはエコシステム単位で設定されるため、Goの手動レビュー対象も平日に確認される。各エコシステムのPR上限は5件とする。更新確認の開始時刻やグループの処理順序は保証されない。グループ変更後に既存PRが閉じられたり再作成されたりする場合がある。競合時は `@dependabot rebase` で更新を依頼する。
 
 参考: [Dependabotの設定オプション](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference)。
 
