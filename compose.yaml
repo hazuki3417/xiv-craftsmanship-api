@@ -1,6 +1,8 @@
 # Base configuration: run the published application images.
 services:
   xiv-craftsmanship-db:
+    container_name: xiv-craftsmanship-db
+    hostname: xiv-craftsmanship-db
     image: ghcr.io/hazuki3417/xiv-craftsmanship-db:${DB_TAG:-develop}
     pull_policy: always
     environment:
@@ -19,6 +21,8 @@ services:
       - xiv-craftsmanship-api-network
 
   jaeger:
+    container_name: xiv-craftsmanship-jaeger
+    hostname: xiv-craftsmanship-jaeger
     image: jaegertracing/jaeger:2.23.0
     pull_policy: missing
     command:
@@ -30,6 +34,8 @@ services:
       - xiv-craftsmanship-api-network
 
   api:
+    container_name: xiv-craftsmanship-api
+    hostname: xiv-craftsmanship-api
     image: ghcr.io/hazuki3417/xiv-craftsmanship-api:${API_TAG:-develop}
     pull_policy: always
     environment:
