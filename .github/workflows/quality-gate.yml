@@ -18,6 +18,8 @@ jobs:
     uses: ./.github/workflows/api-validation.yml
   dataset-integration:
     uses: ./.github/workflows/dataset-integration.yml
+    secrets:
+      CROSS_REPO_READ_TOKEN: ${{ secrets.CROSS_REPO_READ_TOKEN }}
   openapi-generation:
     uses: ./.github/workflows/openapi-generation.yml
   api-contract:
